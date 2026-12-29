@@ -1,10 +1,10 @@
 /**
- * Altimeter and parallax. The page works without this script:
+ * Sounding line, altimeter and parallax. The page works without this script:
  * every altitude is also written in its own section.
  */
-const header = document.querySelector('.site-header');
+const sounding = document.querySelector('.sounding');
 const altimeter = document.querySelector('#altimeter');
-const stops = [...document.querySelectorAll('.stop')];
+const stops = [...document.querySelectorAll('.scene')];
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const wholeNumber = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 0, useGrouping: 'always' });
 
@@ -38,8 +38,10 @@ function update() {
   );
 
   altimeter.textContent = formatAltitude(altitude);
-  header.classList.toggle('is-top', current === 0 && progress < 0.5);
-  header.classList.toggle('is-dark', stops[current].dataset.sky === 'light' && progress < 0.45);
+  // The lead sinks from 12% to 52% of the screen over the whole journey.
+  const journey = scrollY / Math.max(1, document.documentElement.scrollHeight - innerHeight);
+  sounding.style.setProperty('--depth', (0.12 + 0.4 * Math.min(1, Math.max(0, journey))).toFixed(4));
+  sounding.classList.toggle('is-resting', journey > 0.94);
 
   if (!reducedMotion.matches) {
     stops.forEach((stop, index) => stop.style.setProperty('--drift', (boxes[index].top / innerHeight).toFixed(4)));

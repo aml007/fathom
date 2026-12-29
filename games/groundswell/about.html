@@ -8,27 +8,53 @@
     <link rel="icon" href="../../assets/images/icon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="../../assets/styles/about.css" />
   </head>
-  <body style="--ground: #ffe5b8; --accent: #c93a22; --ink: #0c2236; --side: #134a70">
-    <main>
-      <nav><a href="../../index.html#groundswell">Volver a 0 m</a></nav>
-      <h1>Mar de fondo</h1>
-      <h2>El reto</h2>
-      <p>Explosiones que se encadenan: cada una puede alcanzar minas y submarinos, y las minas explotan a su vez.</p>
-      <h2>El fallo que más enseñó</h2>
-      <p>
-        Al hundir al jefe, el juego se congelaba. El código lo retiraba mientras aún recorría sus escotillas, y solo
-        fallaba según cuál cayera la última. Se arregló sacando esa comprobación del recorrido y probando los seis
-        órdenes posibles.
-      </p>
-      <div class="actions"><a class="play" href="index.html">Jugar</a><a href="game.js">Ver el código</a></div>
-    </main>
-    <aside>
+  <body class="about">
+    <section class="scene groundswell" aria-label="Mar de fondo">
+      <i class="glow"></i><i class="sun"></i>
+      <p class="altitude"><span>0</span><small>m</small></p>
+      <i class="water"></i
+      ><img class="glitter" src="../../assets/scenes/glitter.svg" width="400" height="440" alt="" /><img
+        class="boat"
+        src="../../assets/images/groundswell-boat.webp"
+        width="820"
+        height="435"
+        alt=""
+      /><img class="patrol" src="../../assets/scenes/patrol.webp" width="525" height="270" alt="" /><img
+        class="freighter"
+        src="../../assets/scenes/freighter.webp"
+        width="758"
+        height="276"
+        alt=""
+      /><img class="charge" src="../../assets/images/groundswell-charge.webp" width="148" height="176" alt="" />
+      <div class="caption">
+        <h1>Mar de fondo</h1>
+        <a href="../../index.html#groundswell">Volver a la caída</a>
+      </div>
+    </section>
+    <main class="study groundswell-study">
+      <div>
+        <h2>El reto</h2>
+        <p class="lead">
+          Explosiones que se encadenan: cada una puede alcanzar minas y submarinos, y las minas explotan a su vez.
+        </p>
+        <h2>El fallo que más enseñó</h2>
+        <p>
+          Al hundir al jefe, el juego se congelaba. El código lo retiraba mientras aún recorría sus escotillas, y solo
+          fallaba según cuál cayera la última. Se arregló sacando esa comprobación del recorrido y probando los seis
+          órdenes posibles.
+        </p>
+        <div class="actions"><a class="play" href="index.html">Jugar</a><a href="game.js">Ver el código</a></div>
+      </div>
       <img
+        class="screenshot"
         src="../../assets/images/groundswell-screenshot.webp"
         width="700"
         height="1000"
         alt="Captura de una partida de Mar de fondo"
       />
-    </aside>
+    </main>
+    <footer class="next">
+      <a href="../abyssal/about.html"><small>Siguiente parada: −10.900 m</small>Abisal</a>
+    </footer>
   </body>
 </html>

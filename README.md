@@ -24,7 +24,7 @@ Plain HTML, CSS and JavaScript modules. No framework, no build step, no cookies,
 
 ```
 index.html            Home page
-assets/               Styles, home script, images and self-hosted fonts
+assets/               Styles, home script, illustrated scenes, images and self-hosted fonts
 shared/               Audio, controls, canvas and high-score modules used by every game
 games/<game>/
   index.html          Game page

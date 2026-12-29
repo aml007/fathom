@@ -11,32 +11,39 @@
   font-display: swap;
 }
 
+/* The palette is a single descent: each scene ends in the colour that opens the next one. */
 :root {
   --display: 'Big Shoulders', 'Arial Narrow', sans-serif;
   --body: 'Instrument Sans', system-ui, sans-serif;
-  --gutter: clamp(20px, 5vw, 72px);
-  --night: #07060c;
+  --gutter: clamp(22px, 5vw, 76px);
+  --void: #08060f;
+  --lunar-night: #0b0f17;
+  --stratosphere: #1b3a66;
+  --thermocline: #0c3a52;
+  --trench: #031217;
+  --brass: #f2b632;
   color-scheme: dark;
 }
-
 * {
   box-sizing: border-box;
   margin: 0;
 }
 html {
-  background: #020b10;
+  background: var(--trench);
 }
 body {
+  position: relative;
   color: #fff;
-  font: 500 18px/1.45 var(--body);
+  font: 500 17px/1.5 var(--body);
   overflow-x: clip;
 }
 a {
   color: inherit;
-  text-underline-offset: 5px;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 6px;
 }
 :focus-visible {
-  outline: 3px solid currentColor;
+  outline: 3px solid #fff;
   outline-offset: 4px;
 }
 .skip-link {
@@ -45,358 +52,641 @@ a {
   top: -80px;
   z-index: 9;
   background: #fff;
-  color: var(--night);
+  color: var(--void);
   padding: 12px 18px;
 }
 .skip-link:focus {
   top: 12px;
 }
 
-/* Fixed header: name and altimeter */
-.site-header {
+/* The sounding line: a lead weight that sinks as you scroll and reads the altitude */
+.sounding {
   position: fixed;
-  inset: 0 0 auto;
-  z-index: 5;
-  display: flex;
-  justify-content: space-between;
-  padding: 22px var(--gutter);
-  font: 800 24px/1 var(--display);
-  font-variant-numeric: tabular-nums;
+  right: calc(var(--gutter) * 0.5);
+  top: 0;
+  z-index: 4;
+  height: calc(var(--depth, 0.14) * 100svh);
+  width: 0;
+  border-left: 1.5px solid var(--brass);
   pointer-events: none;
-  transition: color 0.3s;
 }
-.site-header.is-dark {
-  color: #0c2236;
+.sounding::after {
+  content: '';
+  position: absolute;
+  left: -11.75px;
+  top: 100%;
+  width: 22px;
+  height: 50px;
+  background: url('../scenes/lead.svg') center / contain no-repeat;
 }
-.site-header a {
-  pointer-events: auto;
-  text-decoration: none;
+.sounding output {
+  position: absolute;
+  right: 22px;
+  top: calc(100% + 11px);
+  white-space: nowrap;
+  font: 800 20px/1 var(--display);
+  font-variant-numeric: tabular-nums;
+  padding: 5px 9px 6px;
+  border-radius: 99px;
+  background: #08060fb3;
   transition: opacity 0.3s;
 }
-.site-header.is-top a {
+
+.sounding.is-resting output {
   opacity: 0;
-  pointer-events: none;
 }
 
-/* One screen per altitude */
-.stop {
+/* Scenes */
+.scene {
   position: relative;
   height: 100vh;
   height: 100svh;
-  min-height: 560px;
+  min-height: 600px;
   overflow: hidden;
 }
-.stars::before {
-  content: '';
+.scene > img,
+.scene > i {
   position: absolute;
-  inset: 0;
-  opacity: 0.35;
-  background-image: radial-gradient(#fff 1px, transparent 1.5px), radial-gradient(#fff9 1px, transparent 1.4px);
-  background-size:
-    210px 170px,
-    130px 230px;
-  background-position:
-    20px 40px,
-    90px 10px;
+  display: block;
+  width: auto;
+  /* --drift goes from 1 (entering) to -1 (leaving); --pull sets how close the layer feels */
+  translate: 0 calc(var(--drift, 0) * var(--pull, 0) * 1svh);
+}
+.scene > .stars,
+.scene > .snow {
+  inset: -10% 0;
+  width: 100%;
+  height: 120%;
+  object-fit: cover;
+  --pull: -8;
 }
 .altitude {
   position: absolute;
   left: calc(var(--gutter) - 0.03em);
   top: 11%;
-  font: 900 var(--size, 36vw) / 0.78 var(--display);
-  letter-spacing: -0.025em;
+  font: 900 var(--size) / 0.78 var(--display);
+  letter-spacing: -0.02em;
   white-space: nowrap;
 }
-.altitude small {
-  margin-left: 0.12em;
-  font-size: 0.22em;
-  letter-spacing: 0;
+.altitude span {
+  display: inline-block;
+  padding: 0.06em 0.05em 0.06em 0;
+  background: var(--ink, #fff);
+  background-clip: text;
+  color: transparent;
 }
-.figure {
-  position: absolute;
-  right: 11vw;
-  bottom: 21%;
-  width: auto;
-  height: 40%;
-  max-width: 44vw;
-  object-fit: contain;
-  /* --drift goes from 1 (entering) to -1 (leaving) */
-  translate: 0 calc(var(--drift, 0) * var(--pull, 14vh));
+.altitude small {
+  margin-left: 0.06em;
+  font-size: 0.2em;
+  font-weight: 700;
+  letter-spacing: 0;
+  color: var(--unit, #fff);
 }
 .caption {
   position: absolute;
-  inset: auto var(--gutter) clamp(28px, 6vh, 56px);
+  inset: auto calc(var(--gutter) + 20px) clamp(30px, 6.5svh, 60px) var(--gutter);
+  z-index: 3;
   display: flex;
-  flex-wrap: wrap;
   align-items: end;
   justify-content: space-between;
-  gap: 20px 40px;
+  gap: 40px;
 }
 .caption h2 {
-  font: 800 clamp(38px, 4.6vw, 66px) / 0.95 var(--display);
+  font: 800 clamp(40px, 4.4vw, 64px) / 0.95 var(--display);
 }
 .caption p {
-  max-width: 25em;
+  max-width: 27em;
   margin-top: 8px;
 }
 .actions {
   display: flex;
+  flex: none;
   align-items: center;
-  gap: 24px;
+  gap: 26px;
 }
 .actions a:not(.play) {
-  padding: 12px 0;
+  padding: 14px 0;
 }
 .play {
   display: inline-block;
-  padding: 15px 36px 17px;
+  padding: 15px 38px 17px;
   border-radius: 99px;
   background: #fff;
-  color: var(--night);
-  font: 800 28px/1 var(--display);
+  color: var(--void);
+  font: 800 27px/1 var(--display);
   text-decoration: none;
-  transition: scale 0.2s;
+  transition:
+    background 0.25s,
+    scale 0.25s;
 }
 .play:hover {
-  scale: 1.06;
+  background: var(--brass);
+  scale: 1.05;
 }
 
 /* Opening */
 .opening {
-  background: var(--night);
+  background: radial-gradient(120% 70% at 50% 108%, #24123c, transparent), var(--void);
 }
 .opening h1 {
   position: absolute;
-  left: calc(var(--gutter) - 0.04em);
-  top: 50%;
-  translate: 0 -58%;
-  font: 900 min(31.5vw, 88vh) / 0.74 var(--display);
-  letter-spacing: -0.02em;
+  left: 50%;
+  top: 47%;
+  width: min(100vw - 2 * var(--gutter) - 40px, 215svh);
+  translate: -50% -50%;
 }
-.opening .figure {
-  right: 6vw;
-  top: 9%;
-  bottom: auto;
-  height: 19%;
-  rotate: 14deg;
-  --pull: -60vh;
+.opening h1 img {
+  display: block;
+  width: 100%;
+  height: auto;
 }
 .opening .caption p {
-  max-width: 34em;
+  max-width: 31em;
+}
+.opening .hint {
+  margin: 0;
+  font: 800 27px/1 var(--display);
 }
 
 /* Deep space */
 .stellar-tug {
-  background: #120a1c;
-  --size: 23.5vw;
+  --floor: var(--void);
+  --size: 20vw;
+  --ink: linear-gradient(180deg, #fff0c9, #f0a468 70%, #a84f57);
+  --unit: #ffd9a8;
+  background: linear-gradient(var(--void), #0f081b 40%, var(--void));
 }
-.stellar-tug .altitude {
-  color: #f7c325;
+/* Quiet the ground under the captions */
+.scene:not(.opening)::after {
+  content: '';
+  position: absolute;
+  inset: 68% 0 0;
+  z-index: 1;
+  background: linear-gradient(transparent, var(--floor) 82%);
+  opacity: 0.9;
+  pointer-events: none;
+}
+.stellar-tug .giant {
+  right: -27vw;
+  top: 24%;
+  width: max(92vw, 118svh);
+  height: auto;
+  mask-image: linear-gradient(#000 60%, transparent 92%);
+  --pull: 10;
+}
+.stellar-tug .tow {
+  left: 17vw;
+  top: 47%;
+  height: 21svh;
+  --pull: 30;
 }
 
 /* The Moon */
 .moon-siege {
-  background: #0a0f14;
-  --size: 26vw;
+  --floor: var(--lunar-night);
+  --size: 24.5vw;
+  --ink: linear-gradient(180deg, #fff, #aeb9c6 80%);
+  background: linear-gradient(var(--void), #0d1420 60%, var(--lunar-night));
+}
+.moon-siege .earth {
+  right: 10vw;
+  top: 3%;
+  height: 21svh;
+  --pull: -14;
 }
 .moon-siege .altitude {
-  color: #c9d0d4;
+  top: calc(56% - 0.8em);
 }
-.horizon {
-  position: absolute;
-  left: 50%;
-  translate: -50% 0;
+/* The ridge hides the baseline, so the unit rides higher here */
+.moon-siege .altitude small {
+  position: relative;
+  top: -1.9em;
+}
+.moon-siege .far {
+  left: 0;
+  top: 43%;
+  width: 100%;
+  height: 40%;
+  object-fit: cover;
+  object-position: 30% 0;
+  --pull: 6;
+}
+.moon-siege .near {
+  left: 0;
+  top: 46%;
+  width: 100%;
+  height: 54.5%;
+  object-fit: cover;
+  object-position: 50% 0;
+}
+.moon-siege .shadow {
+  right: 13vw;
+  top: 69.6%;
+  width: 28svh;
+  height: 2.2svh;
+  background: linear-gradient(90deg, #10151ecc, transparent);
   border-radius: 50%;
 }
-.moon-siege .horizon {
-  top: 66%;
-  width: 210vw;
-  height: 210vw;
-  background:
-    radial-gradient(5vw 0.9vw at 46% 1.5%, #aab4ba 98%, transparent),
-    radial-gradient(4vw 0.8vw at 57% 2.4%, #aab4ba 98%, transparent), #c9d0d4;
-}
-.moon-siege .figure {
-  right: 27vw;
-  bottom: 28%;
-  --pull: 0px;
-}
-.moon-siege .caption {
-  color: var(--night);
-}
-.moon-siege .play {
-  background: var(--night);
-  color: #fff;
+.moon-siege .rover {
+  right: calc(13vw + 13svh);
+  top: 56%;
+  height: 15svh;
 }
 
 /* Low orbit */
 .last-orbit {
-  background: linear-gradient(#0a0f14, #0b1a26 70%, #1f5a75);
-  --size: 38vw;
+  --floor: var(--stratosphere);
+  --size: 35vw;
+  --ink: linear-gradient(180deg, #fff 30%, #9fdcf5 75%, #4d9fd0);
+  background: linear-gradient(var(--lunar-night), #0a1526 60%, var(--stratosphere));
 }
-.last-orbit .horizon {
-  top: 90%;
-  width: 170vw;
-  height: 170vw;
-  background: linear-gradient(100deg, #2f6a84, #245a74 60%, #1b4a62);
-  box-shadow: 0 0 90px 20px #8fd0e666;
+.last-orbit .altitude {
+  top: calc(63% - 0.78em);
 }
-.last-orbit .figure {
-  bottom: 24%;
+.last-orbit .ice {
+  left: 50%;
+  top: 44%;
+  width: max(100%, 130svh);
+  height: 56.5%;
+  margin-left: calc(max(100%, 130svh) / -2);
+  object-fit: cover;
+  object-position: 50% 0;
+  --pull: 4;
+}
+.last-orbit .wing {
+  right: 20vw;
+  top: 10%;
+  height: 11svh;
+  --pull: -16;
+}
+.last-orbit .flight {
+  right: 18vw;
+  top: 38%;
+  height: 44svh;
+  z-index: 2;
+  --pull: 34;
 }
 
-/* Sea level */
+/* Sea level: the zero sits on the horizon, half under water */
 .groundswell {
-  background: linear-gradient(#1f5a75, #f9b872 26%, #ffe5b8 50%);
-  --size: min(34vw, 56vh);
+  --floor: var(--thermocline);
+  --size: min(44vw, 92svh);
+  --ink: linear-gradient(180deg, #fff8e2, #ffd98f);
+  --unit: #fff3d0;
+  background: linear-gradient(var(--stratosphere), #46508c 17%, #a8678a 30%, #ee8a6c 41%, #ffc37c 49%, #ffe3a8 54%);
+}
+.groundswell .sun {
+  right: 15vw;
+  top: calc(54% - 19svh);
+  width: 38svh;
+  height: 38svh;
+  border-radius: 50%;
+  background: #fff6d8;
+}
+.groundswell .glow {
+  right: calc(15vw - 41svh);
+  top: calc(54% - 60svh);
+  width: 120svh;
+  height: 120svh;
+  background: radial-gradient(closest-side, #ffeab8 30%, #ffd48a88 44%, transparent);
 }
 .groundswell .altitude {
-  top: auto;
-  bottom: 50%;
-  color: #d9432a;
-  line-height: 0.72;
+  top: calc(54% - 0.44em);
+}
+.groundswell .altitude small {
+  position: absolute;
+  bottom: calc(50% + 0.18em);
+}
+.groundswell .boat {
+  right: calc(15vw + 2svh);
+  top: calc(54% - 15.6svh);
+  height: 17svh;
+  z-index: 1;
 }
 .groundswell .water {
-  position: absolute;
-  inset: 50% 0 0;
-  background: linear-gradient(#2f8fb8, #1b6a94 22%, #134a70);
+  inset: 54% 0 0;
+  background: linear-gradient(#3e9fbf99, #1a7199b8 20%, #11557af2 50%, var(--thermocline));
+  border-top: 2px solid #fff3d0;
 }
-.groundswell .figure {
-  right: 7vw;
-  bottom: 48.4%;
-  height: 38%;
-  --pull: 0px;
+.groundswell .glitter {
+  right: 15vw;
+  top: 54.6%;
+  width: 38svh;
+  height: 30svh;
+  object-fit: fill;
 }
-.groundswell .mine,
+.groundswell .patrol,
+.groundswell .freighter {
+  filter: brightness(0) invert(17%) sepia(60%) saturate(1500%) hue-rotate(168deg) brightness(0.8);
+  opacity: 0.75;
+}
+.groundswell .patrol {
+  left: 30vw;
+  top: 74%;
+  height: 7svh;
+  --pull: 18;
+}
+.groundswell .freighter {
+  right: 24vw;
+  top: 81%;
+  height: 7svh;
+  scale: -1 1;
+  --pull: 26;
+}
 .groundswell .charge {
-  position: absolute;
-  width: clamp(34px, 4vw, 54px);
-  height: auto;
-}
-.groundswell .mine {
-  right: 24%;
-  top: 70%;
-  translate: 0 calc(var(--drift, 0) * 26vh);
-}
-.groundswell .charge {
-  right: 38%;
-  top: 60%;
-  width: clamp(20px, 2.4vw, 32px);
-  translate: 0 calc(var(--drift, 0) * -26vh);
+  right: calc(15vw + 27svh);
+  top: 67%;
+  height: 4svh;
+  --pull: -22;
 }
 
-/* The trench */
+/* The trench: everything you see is lit by one lantern */
 .abyssal {
-  background: linear-gradient(#134a70, #0b4f5e 20%, #04161f);
-  --size: 26vw;
+  --floor: var(--trench);
+  --size: 24vw;
+  --lamp-x: 76vw;
+  --lamp-y: 47svh;
+  background:
+    radial-gradient(circle at var(--lamp-x) var(--lamp-y), #ffe88a33, #2a9c8a2e 16%, transparent 44%),
+    linear-gradient(var(--thermocline), #07303d 22%, #041a22 60%, var(--trench));
 }
 .abyssal .altitude {
-  color: #7fe0d0;
+  --ink: radial-gradient(circle at 80% 130%, #fff3b8, #8fd9b4 16%, #2c8a86 38%, #125060 66%, #0e4456);
+  --unit: #ffe9a0;
+}
+.abyssal .angler {
+  left: calc(var(--lamp-x) - 34svh);
+  top: calc(var(--lamp-y) - 11.6svh);
+  height: 32svh;
+  filter: brightness(0.82);
+}
+.abyssal .lamp {
+  left: calc(var(--lamp-x) - 24svh);
+  top: calc(var(--lamp-y) - 24svh);
+  width: 48svh;
+  height: 48svh;
+  background: radial-gradient(circle, #fffbd8 0 2%, #ffe98acc 6%, #ffd95e44 24%, transparent 68%);
+}
+.abyssal .bathyscaphe {
+  left: 23vw;
+  top: 54%;
+  height: 9svh;
+  --pull: 24;
+}
+.abyssal .beam {
+  left: calc(23vw + 5svh);
+  top: calc(54% + 1svh);
+  width: 34vw;
+  height: 15svh;
+  background: linear-gradient(90deg, #d9fff266, transparent);
+  clip-path: polygon(0 26%, 100% 0, 100% 100%, 0 36%);
+  rotate: 4deg;
+  transform-origin: 0 30%;
+  --pull: 24;
 }
 
+/* Seabed */
 .site-footer {
-  background: linear-gradient(#04161f, #020b10);
-  padding: 18vh var(--gutter) 9vh;
+  position: relative;
+  min-height: 100svh;
+  padding: 22svh calc(var(--gutter) + 20px) 0 var(--gutter);
+  background: linear-gradient(var(--trench), #04191d);
+  overflow: hidden;
 }
 .site-footer h2 {
-  font: 900 clamp(56px, 11vw, 160px) / 0.85 var(--display);
+  font: 900 clamp(64px, 11vw, 168px) / 0.84 var(--display);
+  max-width: 7em;
 }
 .site-footer p {
   max-width: 34em;
-  margin-top: 24px;
+  margin-top: 22px;
+  color: #d5e8e4;
 }
 .site-footer a {
   display: inline-block;
-  margin-top: 28px;
+  margin-top: 22px;
   padding: 12px 0;
 }
+.site-footer .bed {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 34svh;
+  object-fit: cover;
+  object-position: 50% 0;
+}
+.site-footer > :not(.bed) {
+  position: relative;
+  z-index: 1;
+}
 
-@media (max-width: 640px) {
+@media (max-width: 760px) and (orientation: portrait) {
   .opening h1 {
-    top: auto;
-    bottom: 24%;
+    left: var(--gutter);
+    top: 5svh;
+    width: auto;
+    height: 80svh;
     translate: none;
-    font-size: min(63vw, 27vh);
-    line-height: 0.79;
   }
-  .opening h1 span {
-    display: block;
+  .opening h1 img {
+    width: auto;
+    height: 100%;
+    max-width: calc(100vw - 2 * var(--gutter) - 24px);
+    object-fit: fill;
+  }
+  .opening .hint {
+    display: none;
+  }
+  .opening .caption {
+    bottom: 3.5svh;
+  }
+  .opening .caption p {
+    font-size: 15.5px;
+    line-height: 1.42;
+  }
+  .site-footer {
+    padding-top: 13svh;
+    padding-right: 60px;
   }
   .caption {
     display: block;
+    inset: auto var(--gutter) clamp(26px, 5svh, 44px);
   }
   .actions {
     margin-top: 18px;
   }
-  .altitude {
-    top: 12%;
-  }
-  .figure,
-  .moon-siege .figure {
-    inset: auto 0 36%;
-    height: 26%;
-    max-width: 84vw;
-    margin-inline: auto;
-  }
+
   .stellar-tug {
-    --size: 23vw;
+    --size: 21vw;
   }
+  .stellar-tug .giant {
+    right: -78vw;
+    top: 17%;
+    width: 205vw;
+    mask-image: linear-gradient(#000 58%, transparent 90%);
+  }
+  .stellar-tug .tow {
+    left: 9vw;
+    top: 53%;
+    height: 15svh;
+  }
+
   .moon-siege {
-    --size: 27vw;
+    --size: 25vw;
   }
-  .moon-siege .figure {
-    bottom: 33%;
+  .moon-siege .earth {
+    right: 36vw;
+    top: 7%;
+    height: 23svh;
   }
-  .opening .figure {
-    inset: 9% 8vw auto auto;
-    height: 17%;
-    margin: 0;
+  .moon-siege .altitude {
+    top: calc(47.5% - 0.78em);
   }
-  .last-orbit .figure {
-    bottom: 39%;
+  .moon-siege .altitude small {
+    top: 0;
   }
-  .moon-siege .horizon {
-    top: 65%;
+  .moon-siege .far {
+    top: 41%;
+    height: 30%;
   }
+  .moon-siege .near {
+    top: 44%;
+    height: 56.5%;
+  }
+  .moon-siege .shadow {
+    right: 6vw;
+    top: 63.4%;
+    width: 22svh;
+    height: 1.6svh;
+  }
+  .moon-siege .rover {
+    right: calc(6vw + 11svh);
+    top: 53%;
+    height: 12svh;
+  }
+
   .last-orbit {
-    --size: 48vw;
+    --size: 43vw;
   }
+  .last-orbit .altitude {
+    top: calc(47% - 0.76em);
+  }
+  .last-orbit .ice {
+    top: 34%;
+    height: 66.5%;
+  }
+  .last-orbit .wing {
+    right: 24vw;
+    top: 10%;
+    height: 9svh;
+  }
+  .last-orbit .flight {
+    right: 14vw;
+    top: 33%;
+    height: 36svh;
+  }
+
   .groundswell {
-    --size: 46vw;
+    --size: 78vw;
   }
-  .groundswell .figure {
-    inset: auto -5vw 48.8% auto;
-    height: auto;
-    width: 66vw;
-    margin: 0;
+  .groundswell .altitude {
+    left: 4vw;
+    top: calc(46% - 0.44em);
   }
+  .groundswell .sun {
+    right: 9vw;
+    top: calc(46% - 14svh);
+    width: 28svh;
+    height: 28svh;
+  }
+  .groundswell .glow {
+    right: calc(9vw - 28svh);
+    top: calc(46% - 42svh);
+    width: 84svh;
+    height: 84svh;
+  }
+  .groundswell .boat {
+    right: 11vw;
+    top: calc(46% - 9.2svh);
+    height: 10svh;
+  }
+  .groundswell .water {
+    inset: 46% 0 0;
+  }
+  .groundswell .glitter {
+    right: 9vw;
+    top: 46.5%;
+    width: 28svh;
+    height: 24svh;
+  }
+  .groundswell .patrol {
+    left: 12vw;
+    top: 70.5%;
+    height: 4.5svh;
+  }
+  .groundswell .freighter {
+    right: 16vw;
+    top: 64%;
+    height: 4.5svh;
+  }
+  .groundswell .charge {
+    right: 44vw;
+    top: 58%;
+    height: 3.2svh;
+  }
+
   .abyssal {
-    --size: 28.5vw;
+    --size: 27vw;
+    --lamp-x: 64vw;
+    --lamp-y: 41svh;
+  }
+  .abyssal .altitude {
+    --ink: radial-gradient(circle at 76% 260%, #fff3b8, #8fd9b4 24%, #3aa39a 52%, #1d6c76 80%);
+  }
+  .abyssal .angler {
+    left: calc(var(--lamp-x) - 27svh);
+    top: calc(var(--lamp-y) - 9.4svh);
+    height: 26svh;
+  }
+  .abyssal .bathyscaphe {
+    left: 10vw;
+    top: 62%;
+    height: 6.5svh;
+  }
+  .abyssal .beam {
+    left: calc(10vw + 4svh);
+    top: calc(62% + 0.5svh);
+    width: 52vw;
+    height: 11svh;
+    rotate: -14deg;
   }
 }
 
 /* Phones held sideways */
 @media (max-height: 520px) and (orientation: landscape) {
-  .stop {
-    min-height: 360px;
-  }
-  .altitude {
-    top: 16%;
-    font-size: calc(var(--size) * 0.62);
-  }
-  .opening h1 {
-    top: 45%;
-    font-size: min(26vw, 66vh);
-  }
-  .moon-siege .horizon {
-    top: 50%;
-  }
-  .moon-siege .figure {
-    bottom: 45%;
+  .scene {
+    min-height: 340px;
   }
   .play {
     padding: 11px 28px 12px;
-    font-size: 24px;
+    font-size: 23px;
+  }
+  .opening h1 {
+    top: 40%;
+    left: var(--gutter);
+    width: min(72vw, 190svh);
+    translate: 0 -50%;
+  }
+  .opening .hint {
+    display: none;
+  }
+  .opening .caption {
+    bottom: 12px;
+  }
+  .opening .caption p {
+    font-size: 14px;
+    max-width: 44em;
   }
 }
 

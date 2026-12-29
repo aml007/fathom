@@ -7,6 +7,7 @@
       name="description"
       content="Cinco juegos arcade originales, del espacio profundo al fondo del mar. Hechos con HTML, CSS y JavaScript."
     />
+    <meta name="author" content="Alberto M.L." />
     <meta property="og:title" content="Fathom" />
     <meta
       property="og:description"
@@ -14,8 +15,9 @@
     />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://aml007.github.io/fathom/" />
-    <meta name="author" content="Alberto M.L." />
-    <meta name="theme-color" content="#07060c" />
+    <meta property="og:image" content="https://aml007.github.io/fathom/assets/images/social.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#08060f" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" href="assets/images/icon.svg" type="image/svg+xml" />
     <link
@@ -30,26 +32,36 @@
   </head>
   <body>
     <a class="skip-link" href="#stellar-tug">Ir a los juegos</a>
-    <header class="site-header is-top"><a href="#top">Fathom</a><span id="altimeter" aria-hidden="true"></span></header>
+    <div class="sounding" aria-hidden="true"><output id="altimeter"></output></div>
     <main>
-      <section class="stop opening stars" id="top" data-metres="100000000000">
-        <img class="figure" src="assets/images/stellar-tug-tug.webp" width="406" height="608" alt="" />
-        <h1 aria-label="Fathom" lang="en"><span>Fa</span><span>th</span><span>om</span></h1>
+      <section class="scene opening" id="top" data-metres="100000000000">
+        <img class="stars" src="assets/scenes/stars.svg" width="1600" height="1200" alt="" />
+        <h1>
+          <picture
+            ><source
+              media="(max-width: 760px) and (orientation: portrait)"
+              srcset="assets/scenes/wordmark-tall.svg"
+              width="320"
+              height="1200" />
+            <img src="assets/scenes/wordmark-wide.svg" width="1200" height="320" alt="Fathom"
+          /></picture>
+        </h1>
         <div class="caption">
-          <p>
-            <em lang="en">Fathom</em>: braza, medida de profundidad. También, llegar a entender algo. Cinco juegos
-            originales inspirados en las recreativas de los 80, cada uno a su altura. Desliza y cae.
-          </p>
+          <p>Cinco juegos originales inspirados en las recreativas de los 80, cada uno a su altura.</p>
+          <p class="hint">Desliza y cae</p>
         </div>
       </section>
-      <section
-        class="stop stellar-tug stars"
-        id="stellar-tug"
-        data-metres="1000000000"
-        aria-labelledby="stellar-tug-title"
-      >
-        <p class="altitude">1.000.000<small>km</small></p>
-        <img class="figure" src="assets/images/stellar-tug-tug.webp" width="406" height="608" alt="" loading="lazy" />
+      <section class="scene stellar-tug" id="stellar-tug" data-metres="1000000000" aria-labelledby="stellar-tug-title">
+        <img class="stars" src="assets/scenes/stars.svg" width="1600" height="1200" alt="" loading="lazy" />
+        <p class="altitude"><span>1.000.000</span><small>km</small></p>
+        <img class="giant" src="assets/scenes/giant.svg" width="1800" height="1400" alt="" loading="lazy" /><img
+          class="tow"
+          src="assets/scenes/tow.webp"
+          width="677"
+          height="610"
+          alt=""
+          loading="lazy"
+        />
         <div class="caption">
           <div>
             <h2 id="stellar-tug-title">Remolcador estelar</h2>
@@ -61,10 +73,25 @@
           </div>
         </div>
       </section>
-      <section class="stop moon-siege stars" id="moon-siege" data-metres="384400000" aria-labelledby="moon-siege-title">
-        <p class="altitude">384.400<small>km</small></p>
-        <div class="horizon"></div>
-        <img class="figure" src="assets/images/moon-siege-rover.webp" width="580" height="614" alt="" loading="lazy" />
+      <section class="scene moon-siege" id="moon-siege" data-metres="384400000" aria-labelledby="moon-siege-title">
+        <img class="stars" src="assets/scenes/stars.svg" width="1600" height="1200" alt="" loading="lazy" /><img
+          class="earth"
+          src="assets/scenes/earth.svg"
+          width="400"
+          height="400"
+          alt=""
+          loading="lazy"
+        />
+        <p class="altitude"><span>384.400</span><small>km</small></p>
+        <img class="far" src="assets/scenes/moon-far.svg" width="2400" height="500" alt="" loading="lazy" /><img
+          class="near"
+          src="assets/scenes/moon-near.svg"
+          width="2400"
+          height="1100"
+          alt=""
+          loading="lazy"
+        /><i class="shadow"></i
+        ><img class="rover" src="assets/images/moon-siege-rover.webp" width="580" height="614" alt="" loading="lazy" />
         <div class="caption">
           <div>
             <h2 id="moon-siege-title">Asedio lunar</h2>
@@ -76,10 +103,24 @@
           </div>
         </div>
       </section>
-      <section class="stop last-orbit stars" id="last-orbit" data-metres="400000" aria-labelledby="last-orbit-title">
-        <p class="altitude">400<small>km</small></p>
-        <div class="horizon"></div>
-        <img class="figure" src="assets/images/last-orbit-ship.webp" width="586" height="642" alt="" loading="lazy" />
+      <section class="scene last-orbit" id="last-orbit" data-metres="400000" aria-labelledby="last-orbit-title">
+        <img class="stars" src="assets/scenes/stars.svg" width="1600" height="1200" alt="" loading="lazy" /><img
+          class="wing"
+          src="assets/scenes/wing.webp"
+          width="550"
+          height="303"
+          alt=""
+          loading="lazy"
+        />
+        <p class="altitude"><span>400</span><small>km</small></p>
+        <img class="ice" src="assets/scenes/ice.svg" width="2400" height="1300" alt="" loading="lazy" /><img
+          class="flight"
+          src="assets/scenes/flight.webp"
+          width="326"
+          height="956"
+          alt=""
+          loading="lazy"
+        />
         <div class="caption">
           <div>
             <h2 id="last-orbit-title">Última órbita</h2>
@@ -91,24 +132,32 @@
           </div>
         </div>
       </section>
-      <section
-        class="stop groundswell"
-        id="groundswell"
-        data-metres="0"
-        data-sky="light"
-        aria-labelledby="groundswell-title"
-      >
-        <p class="altitude">0<small>m</small></p>
-        <img class="figure" src="assets/images/groundswell-boat.webp" width="820" height="435" alt="" loading="lazy" />
-        <div class="water"></div>
-        <img
+      <section class="scene groundswell" id="groundswell" data-metres="0" aria-labelledby="groundswell-title">
+        <i class="glow"></i><i class="sun"></i>
+        <p class="altitude"><span>0</span><small>m</small></p>
+        <i class="water"></i
+        ><img class="glitter" src="assets/scenes/glitter.svg" width="400" height="440" alt="" loading="lazy" /><img
+          class="boat"
+          src="assets/images/groundswell-boat.webp"
+          width="820"
+          height="435"
+          alt=""
+          loading="lazy"
+        /><img class="patrol" src="assets/scenes/patrol.webp" width="525" height="270" alt="" loading="lazy" /><img
+          class="freighter"
+          src="assets/scenes/freighter.webp"
+          width="758"
+          height="276"
+          alt=""
+          loading="lazy"
+        /><img
           class="charge"
           src="assets/images/groundswell-charge.webp"
           width="148"
           height="176"
           alt=""
           loading="lazy"
-        /><img class="mine" src="assets/images/groundswell-mine.webp" width="220" height="218" alt="" loading="lazy" />
+        />
         <div class="caption">
           <div>
             <h2 id="groundswell-title">Mar de fondo</h2>
@@ -120,16 +169,25 @@
           </div>
         </div>
       </section>
-      <section class="stop abyssal" id="abyssal" data-metres="-10900" aria-labelledby="abyssal-title">
-        <p class="altitude">−10.900<small>m</small></p>
-        <img
-          class="figure"
+      <section class="scene abyssal" id="abyssal" data-metres="-10900" aria-labelledby="abyssal-title">
+        <img class="snow" src="assets/scenes/snow.svg" width="1200" height="1200" alt="" loading="lazy" />
+        <p class="altitude"><span>−10.900</span><small>m</small></p>
+        <i class="beam"></i
+        ><img
+          class="bathyscaphe"
+          src="assets/scenes/bathyscaphe.webp"
+          width="332"
+          height="300"
+          alt=""
+          loading="lazy"
+        /><img
+          class="angler"
           src="assets/images/abyssal-anglerfish.webp"
           width="760"
           height="620"
           alt=""
           loading="lazy"
-        />
+        /><i class="lamp"></i>
         <div class="caption">
           <div>
             <h2 id="abyssal-title">Abisal</h2>
@@ -143,13 +201,14 @@
       </section>
     </main>
     <footer class="site-footer">
-      <h2>Has tocado fondo.</h2>
+      <h2>Fin del descenso.</h2>
       <p>
         La idea, la dirección y las pruebas son de Alberto M.L. El código lo escribió Claude, la IA de Anthropic, a
         partir de sus indicaciones y correcciones.
       </p>
       <p>Sin librerías, sin cookies y sin rastreo. El récord de cada juego se guarda solo en tu navegador.</p>
-      <a href="#top">Volver a subir</a>
+      <a href="#top">Volver a subir</a
+      ><img class="bed" src="assets/scenes/seabed.svg" width="2400" height="600" alt="" loading="lazy" />
     </footer>
   </body>
 </html>
