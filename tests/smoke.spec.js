@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-const GAMES = ['stellar-tug', 'moon-siege', 'last-orbit', 'groundswell', 'abyssal'];
+const GAMES = ['stellar-tug', 'moon-siege', 'last-orbit', 'headwind', 'groundswell', 'abyssal'];
 
 function collectErrors(page) {
   const errors = [];
@@ -21,6 +21,8 @@ test('the home page lists every game without sideways scroll', async ({ page }) 
 test('the altimeter follows the fall', async ({ page }) => {
   await page.goto('/index.html#moon-siege');
   await expect(page.locator('#altimeter')).toHaveText('384.400 km');
+  await page.goto('/index.html#headwind');
+  await expect(page.locator('#altimeter')).toHaveText('11.000 m');
   await page.goto('/index.html#abyssal');
   await expect(page.locator('#altimeter')).toHaveText('−10.900 m');
 });

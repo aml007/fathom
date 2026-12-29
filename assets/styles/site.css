@@ -327,6 +327,54 @@ a {
   --pull: 34;
 }
 
+/* The jet stream, above a sea of clouds */
+.headwind {
+  --floor: var(--stratosphere);
+  --size: min(25vw, 44svh);
+  --ink: linear-gradient(180deg, #fffaf0, #ffe0cc 85%);
+  --unit: #fffaf0;
+  background: linear-gradient(var(--stratosphere), #34609f 26%, #8f8fc4 44%, #f4b8a4 60%, var(--stratosphere) 92%);
+}
+.headwind .stars {
+  opacity: 0.35;
+  mask-image: linear-gradient(#000, transparent 35%);
+}
+.headwind .altitude {
+  top: 12%;
+}
+.headwind .flock {
+  right: 9vw;
+  top: 5%;
+  height: 15svh;
+  --pull: -18;
+}
+.headwind .far {
+  left: 0;
+  top: 42%;
+  width: 100%;
+  height: 42%;
+  object-fit: cover;
+  object-position: 40% 0;
+  --pull: 5;
+}
+.headwind .near {
+  left: 0;
+  top: 42%;
+  width: 100%;
+  height: 59%;
+  object-fit: cover;
+  object-position: 60% 0;
+  --pull: 9;
+}
+.headwind .plane {
+  right: 33vw;
+  top: 47%;
+  height: 25svh;
+  rotate: 24deg;
+  z-index: 2;
+  --pull: 30;
+}
+
 /* Sea level */
 .groundswell {
   --floor: var(--thermocline);
@@ -584,6 +632,32 @@ a {
     right: 14vw;
     top: 33%;
     height: 36svh;
+  }
+
+  .headwind {
+    --size: 31vw;
+  }
+  .headwind .altitude {
+    top: 21%;
+  }
+  .headwind .flock {
+    right: 16vw;
+    top: 7%;
+    height: 10svh;
+  }
+  .headwind .far {
+    top: 36%;
+    height: 36%;
+  }
+  .headwind .near {
+    top: 41%;
+    height: 60%;
+    object-position: 76% 0;
+  }
+  .headwind .plane {
+    right: 40vw;
+    top: 40%;
+    height: 21svh;
   }
 
   .groundswell {

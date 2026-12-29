@@ -8,8 +8,11 @@ const stops = [...document.querySelectorAll('.scene')];
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const wholeNumber = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 0, useGrouping: 'always' });
 
+// Aviation altitudes read better in metres, so kilometres start above them.
+const KILOMETRES_FROM = 20000;
+
 function formatAltitude(metres) {
-  if (metres >= 1000) {
+  if (metres >= KILOMETRES_FROM) {
     return `${wholeNumber.format(metres / 1000)} km`;
   }
   const rounded = Math.round(metres);

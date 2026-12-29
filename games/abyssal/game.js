@@ -2,6 +2,7 @@ import { TAU, clamp, randomBetween } from '../../shared/math.js';
 import { createAudio, vibrate } from '../../shared/audio.js';
 import { bindControls, releaseAll } from '../../shared/controls.js';
 import { loadHighScore, saveHighScore } from '../../shared/high-score.js';
+import { createRoute, pointAlong } from '../../shared/routes.js';
 import { ART, shape } from './sprites.js';
 
 const byId = (i) => document.getElementById(i),
@@ -86,61 +87,6 @@ for (const n in ENEMY_TYPES) {
 const audio = createAudio();
 
 const { wake: wakeAudio, tone: tone, noise: noise } = audio;
-
-// Routes: points joined by a Catmull-Rom curve and measured by distance, for constant speed.
-function createRoute(pts) {
-  const o = [];
-  let len = 0;
-  for (let i = 0; i < pts.length - 1; i++) {
-    const a = pts[i - 1] || pts[i],
-      b = pts[i],
-      c = pts[i + 1],
-      d = pts[i + 2] || c;
-    for (let s = 0; s < 14; s++) {
-      const t = s / 14,
-        f = (k) =>
-          0.5 *
-          (2 * b[k] +
-            (c[k] - a[k]) * t +
-            (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t +
-            (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t * t * t);
-      const p = {
-          x: f(0),
-          y: f(1),
-        },
-        q = o[o.length - 1];
-      if (q) {
-        len += Math.hypot(p.x - q.x, p.y - q.y);
-      }
-      p.l = len;
-      o.push(p);
-    }
-  }
-  const e = pts[pts.length - 1],
-    q = o[o.length - 1];
-  len += Math.hypot(e[0] - q.x, e[1] - q.y);
-  o.push({
-    x: e[0],
-    y: e[1],
-    l: len,
-  });
-  return {
-    o,
-    len,
-  };
-}
-
-function pointAlong(r, d, e) {
-  let i = e.pi || 1;
-  while (i < r.o.length - 1 && r.o[i].l < d) {
-    i++;
-  }
-  e.pi = i;
-  const a = r.o[i - 1],
-    b = r.o[i],
-    t = clamp((d - a.l) / (b.l - a.l || 1), 0, 1);
-  return [a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t];
-}
 
 const ENTRY_ROUTES = {
   whirl: [
@@ -426,7 +372,6 @@ function startDive(e) {
     to = clamp(playerX + randomBetween(-24, 24), 12, width - 12);
   e.s = 'dive';
   e.d = 0;
-  e.pi = 1;
   e.fire = randomBetween(0.35, 0.5);
   e.rt = createRoute([
     [e.x, e.y],
@@ -574,8 +519,8 @@ function update(dt) {
       s: 'in',
       d: 0,
       rt,
-      x: rt.o[0].x,
-      y: rt.o[0].y,
+      x: rt.samples[0].x,
+      y: rt.samples[0].y,
       a: 0,
       fire: level > 1 && !isBonusWave && Math.random() < 0.2 ? 0.6 : 9,
     });
@@ -588,12 +533,12 @@ function update(dt) {
     e.flash = (e.flash || 0) - dt;
     if (e.s === 'in' || e.s === 'dive') {
       e.d += speed * (e.s === 'dive' ? 0.88 : 1.08) * dt;
-      [e.x, e.y] = pointAlong(e.rt, e.d, e);
-      if (e.d / e.rt.len > e.fire) {
+      [e.x, e.y] = pointAlong(e.rt, e.d);
+      if (e.d / e.rt.length > e.fire) {
         fireInk(e);
         e.fire = e.s === 'dive' && level > 2 && e.fire < 0.55 ? 0.66 : 9;
       }
-      if (e.d >= e.rt.len) {
+      if (e.d >= e.rt.length) {
         if (e.pass) {
           e.gone = 1;
           continue;
