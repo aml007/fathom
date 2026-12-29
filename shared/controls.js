@@ -53,6 +53,52 @@ function bindMovePad({ held, isPlaying, audio }) {
   pad.addEventListener('pointercancel', release);
 }
 
+/** Analogue stick for games that move in every direction. Writes held.x and held.y, from -1 to 1. */
+function bindStick({ held, isPlaying, audio }) {
+  const pad = byId('move-pad');
+  const knob = pad.querySelector('i');
+  let activePointer = null;
+
+  function tilt(x, y) {
+    held.x = x;
+    held.y = y;
+    knob.style.translate = `${x * 60}% ${y * 60}%`;
+  }
+
+  function follow(event) {
+    const { left, top, width, height } = pad.getBoundingClientRect();
+    const reach = Math.min(width, height) * 0.36;
+    const x = (event.clientX - left - width / 2) / reach;
+    const y = (event.clientY - top - height / 2) / reach;
+    const length = Math.max(1, Math.hypot(x, y));
+    tilt(x / length, y / length);
+  }
+
+  function release(event) {
+    if (event.pointerId === activePointer) {
+      activePointer = null;
+      tilt(0, 0);
+    }
+  }
+
+  pad.addEventListener('pointerdown', (event) => {
+    event.preventDefault();
+    audio.wake();
+    if (isPlaying()) {
+      activePointer = event.pointerId;
+      capture(pad, activePointer);
+      follow(event);
+    }
+  });
+  pad.addEventListener('pointermove', (event) => {
+    if (event.pointerId === activePointer && isPlaying()) {
+      follow(event);
+    }
+  });
+  pad.addEventListener('pointerup', release);
+  pad.addEventListener('pointercancel', release);
+}
+
 function bindFireButton({ held, isPlaying, audio }) {
   const button = byId('fire-button');
   button.addEventListener('pointerdown', (event) => {
@@ -85,13 +131,14 @@ export function bindActionButton(id, audio, action) {
   }
 }
 
-function bindKeyboard({ held, isPlaying, audio, onTogglePause, fireKeys, actions }) {
+function bindKeyboard({ held, isPlaying, audio, onTogglePause, fireKeys, actions, hasStick }) {
   const bindings = {
     ArrowLeft: 'left',
     a: 'left',
     ArrowRight: 'right',
     d: 'right',
     ' ': 'fire',
+    ...(hasStick && { ArrowUp: 'up', w: 'up', ArrowDown: 'down', s: 'down' }),
     ...Object.fromEntries(fireKeys.map((key) => [key, 'fire'])),
   };
   const normalise = (key) => (key.length === 1 ? key.toLowerCase() : key);
@@ -144,7 +191,11 @@ function bindMenu({ audio, onStart, onTogglePause }) {
 }
 
 export function bindControls({ fireKeys = ['ArrowUp'], actions = {}, onAway, ...options }) {
-  bindMovePad(options);
+  if (options.hasStick) {
+    bindStick(options);
+  } else {
+    bindMovePad(options);
+  }
   bindFireButton(options);
   bindKeyboard({ ...options, fireKeys, actions });
   bindMenu(options);
@@ -157,6 +208,12 @@ export function bindControls({ fireKeys = ['ArrowUp'], actions = {}, onAway, ...
 
 /** Clears every visual pressed state, for example when the game pauses. */
 export function releaseAll(held) {
-  held.left = held.right = held.fire = 0;
+  for (const key of Object.keys(held)) {
+    held[key] = 0;
+  }
+  const knob = document.querySelector('#move-pad > i');
+  if (knob) {
+    knob.style.translate = '0 0';
+  }
   document.querySelectorAll('.is-pressed').forEach((element) => element.classList.remove('is-pressed'));
 }

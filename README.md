@@ -1,6 +1,6 @@
 # Fathom
 
-Six original arcade games, placed by altitude: you start in deep space and fall to the bottom of the sea.
+Eight original arcade games, placed by altitude: you start in deep space and fall to the bottom of the sea.
 
 **Live:** https://aml007.github.io/fathom/
 
@@ -11,7 +11,9 @@ Six original arcade games, placed by altitude: you start in deep space and fall 
 | 1,000,000 km | Remolcador estelar | `games/stellar-tug` |
 | 384,400 km   | Asedio lunar       | `games/moon-siege`  |
 | 400 km       | Última órbita      | `games/last-orbit`  |
+| 100 km       | Aurora             | `games/aurora`      |
 | 11,000 m     | Viento en contra   | `games/headwind`    |
+| 300 m        | Correo urgente     | `games/airmail`     |
 | 0 m          | Mar de fondo       | `games/groundswell` |
 | −10,900 m    | Abisal             | `games/abyssal`     |
 
@@ -26,7 +28,7 @@ Plain HTML, CSS and JavaScript modules. No framework, no build step, no cookies,
 ```
 index.html            Home page
 assets/               Styles, home script, illustrated scenes, images and self-hosted fonts
-shared/               Audio, controls, canvas, route and high-score modules used by every game
+shared/               Audio, controls, canvas, routes, high scores and the engine of the scrolling games
 games/<game>/
   index.html          Game page
   about.html          Case study
