@@ -1,0 +1,58 @@
+# Fathom
+
+Five original arcade games, placed by altitude: you start in deep space and fall to the bottom of the sea.
+
+**Live:** https://aml007.github.io/fathom/
+
+> _Fathom_: a unit of depth. Also, to come to understand something.
+
+| Altitude     | Game               | Folder              |
+| ------------ | ------------------ | ------------------- |
+| 1,000,000 km | Remolcador estelar | `games/stellar-tug` |
+| 384,400 km   | Asedio lunar       | `games/moon-siege`  |
+| 400 km       | Última órbita      | `games/last-orbit`  |
+| 0 m          | Mar de fondo       | `games/groundswell` |
+| −10,900 m    | Abisal             | `games/abyssal`     |
+
+The interface is in Spanish; the code is in English.
+
+## Stack
+
+Plain HTML, CSS and JavaScript modules. No framework, no build step, no cookies, no tracking. Graphics are drawn on a canvas and sound is synthesised with the Web Audio API.
+
+## Structure
+
+```
+index.html            Home page
+assets/               Styles, home script, images and self-hosted fonts
+shared/               Audio, controls, canvas and high-score modules used by every game
+games/<game>/
+  index.html          Game page
+  about.html          Case study
+  game.js             Rules, state, rendering and game loop
+  sprites.js          Drawings
+tests/                Browser smoke tests
+```
+
+## Development
+
+```sh
+npm ci
+npm start             # http://localhost:8080
+npm run lint
+npm run format:check
+npx playwright install chromium
+npm test
+```
+
+JavaScript modules need a server, so opening `index.html` directly from disk will not work.
+
+## Deployment
+
+The site is static and uses relative paths only. On GitHub: **Settings → Pages → Deploy from a branch → `main` / root**.
+
+## Credits
+
+Idea, direction and testing by Alberto M.L. Code written with Claude, by Anthropic.
+
+Fonts are licensed under the SIL Open Font License; see `assets/fonts/licenses`.

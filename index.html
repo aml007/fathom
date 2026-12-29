@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <title>Fathom</title>
+    <meta
+      name="description"
+      content="Cinco juegos arcade originales, del espacio profundo al fondo del mar. Hechos con HTML, CSS y JavaScript."
+    />
+    <meta property="og:title" content="Fathom" />
+    <meta
+      property="og:description"
+      content="Cinco juegos arcade originales, del espacio profundo al fondo del mar. Hechos con HTML, CSS y JavaScript."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://aml007.github.io/fathom/" />
+    <meta name="author" content="Alberto M.L." />
+    <meta name="theme-color" content="#07060c" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="assets/images/icon.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="assets/fonts/big-shoulders-display-latin-wght-normal.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="assets/styles/site.css" />
+    <script type="module" src="assets/scripts/site.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#stellar-tug">Ir a los juegos</a>
+    <header class="site-header is-top"><a href="#top">Fathom</a><span id="altimeter" aria-hidden="true"></span></header>
+    <main>
+      <section class="stop opening stars" id="top" data-metres="100000000000">
+        <img class="figure" src="assets/images/stellar-tug-tug.webp" width="406" height="608" alt="" />
+        <h1 aria-label="Fathom" lang="en"><span>Fa</span><span>th</span><span>om</span></h1>
+        <div class="caption">
+          <p>
+            <em lang="en">Fathom</em>: braza, medida de profundidad. También, llegar a entender algo. Cinco juegos
+            originales inspirados en las recreativas de los 80, cada uno a su altura. Desliza y cae.
+          </p>
+        </div>
+      </section>
+      <section
+        class="stop stellar-tug stars"
+        id="stellar-tug"
+        data-metres="1000000000"
+        aria-labelledby="stellar-tug-title"
+      >
+        <p class="altitude">1.000.000<small>km</small></p>
+        <img class="figure" src="assets/images/stellar-tug-tug.webp" width="406" height="608" alt="" loading="lazy" />
+        <div class="caption">
+          <div>
+            <h2 id="stellar-tug-title">Remolcador estelar</h2>
+            <p>Pesca módulos a la deriva y acóplalos a tu nave.</p>
+          </div>
+          <div class="actions">
+            <a class="play" href="games/stellar-tug/index.html" aria-label="Jugar a Remolcador estelar">Jugar</a
+            ><a href="games/stellar-tug/about.html" aria-label="Cómo está hecho Remolcador estelar">Cómo está hecho</a>
+          </div>
+        </div>
+      </section>
+      <section class="stop moon-siege stars" id="moon-siege" data-metres="384400000" aria-labelledby="moon-siege-title">
+        <p class="altitude">384.400<small>km</small></p>
+        <div class="horizon"></div>
+        <img class="figure" src="assets/images/moon-siege-rover.webp" width="580" height="614" alt="" loading="lazy" />
+        <div class="caption">
+          <div>
+            <h2 id="moon-siege-title">Asedio lunar</h2>
+            <p>Un solo disparo en el aire. Que cuente.</p>
+          </div>
+          <div class="actions">
+            <a class="play" href="games/moon-siege/index.html" aria-label="Jugar a Asedio lunar">Jugar</a
+            ><a href="games/moon-siege/about.html" aria-label="Cómo está hecho Asedio lunar">Cómo está hecho</a>
+          </div>
+        </div>
+      </section>
+      <section class="stop last-orbit stars" id="last-orbit" data-metres="400000" aria-labelledby="last-orbit-title">
+        <p class="altitude">400<small>km</small></p>
+        <div class="horizon"></div>
+        <img class="figure" src="assets/images/last-orbit-ship.webp" width="586" height="642" alt="" loading="lazy" />
+        <div class="caption">
+          <div>
+            <h2 id="last-orbit-title">Última órbita</h2>
+            <p>Eres lo único que hay entre la flota y el planeta.</p>
+          </div>
+          <div class="actions">
+            <a class="play" href="games/last-orbit/index.html" aria-label="Jugar a Última órbita">Jugar</a
+            ><a href="games/last-orbit/about.html" aria-label="Cómo está hecho Última órbita">Cómo está hecho</a>
+          </div>
+        </div>
+      </section>
+      <section
+        class="stop groundswell"
+        id="groundswell"
+        data-metres="0"
+        data-sky="light"
+        aria-labelledby="groundswell-title"
+      >
+        <p class="altitude">0<small>m</small></p>
+        <img class="figure" src="assets/images/groundswell-boat.webp" width="820" height="435" alt="" loading="lazy" />
+        <div class="water"></div>
+        <img
+          class="charge"
+          src="assets/images/groundswell-charge.webp"
+          width="148"
+          height="176"
+          alt=""
+          loading="lazy"
+        /><img class="mine" src="assets/images/groundswell-mine.webp" width="220" height="218" alt="" loading="lazy" />
+        <div class="caption">
+          <div>
+            <h2 id="groundswell-title">Mar de fondo</h2>
+            <p>Suelta cargas. Cuidado con lo que sube.</p>
+          </div>
+          <div class="actions">
+            <a class="play" href="games/groundswell/index.html" aria-label="Jugar a Mar de fondo">Jugar</a
+            ><a href="games/groundswell/about.html" aria-label="Cómo está hecho Mar de fondo">Cómo está hecho</a>
+          </div>
+        </div>
+      </section>
+      <section class="stop abyssal" id="abyssal" data-metres="-10900" aria-labelledby="abyssal-title">
+        <p class="altitude">−10.900<small>m</small></p>
+        <img
+          class="figure"
+          src="assets/images/abyssal-anglerfish.webp"
+          width="760"
+          height="620"
+          alt=""
+          loading="lazy"
+        />
+        <div class="caption">
+          <div>
+            <h2 id="abyssal-title">Abisal</h2>
+            <p>Aquí abajo, la luz no siempre es buena señal.</p>
+          </div>
+          <div class="actions">
+            <a class="play" href="games/abyssal/index.html" aria-label="Jugar a Abisal">Jugar</a
+            ><a href="games/abyssal/about.html" aria-label="Cómo está hecho Abisal">Cómo está hecho</a>
+          </div>
+        </div>
+      </section>
+    </main>
+    <footer class="site-footer">
+      <h2>Has tocado fondo.</h2>
+      <p>
+        La idea, la dirección y las pruebas son de Alberto M.L. El código lo escribió Claude, la IA de Anthropic, a
+        partir de sus indicaciones y correcciones.
+      </p>
+      <p>Sin librerías, sin cookies y sin rastreo. El récord de cada juego se guarda solo en tu navegador.</p>
+      <a href="#top">Volver a subir</a>
+    </footer>
+  </body>
+</html>

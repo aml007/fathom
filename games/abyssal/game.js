@@ -1,0 +1,1029 @@
+import { TAU, clamp, randomBetween } from '../../shared/math.js';
+import { createAudio, vibrate } from '../../shared/audio.js';
+import { bindControls, releaseAll } from '../../shared/controls.js';
+import { loadHighScore, saveHighScore } from '../../shared/high-score.js';
+import { ART, shape } from './sprites.js';
+
+const byId = (i) => document.getElementById(i),
+  canvas = byId('screen'),
+  ctx = canvas.getContext('2d');
+
+let width = 220,
+  height = 320,
+  pixelRatio = 2,
+  isLandscape = false;
+
+// World size in game units; pixelRatio is device pixels per unit.
+const reducedMotion = matchMedia('(prefers-reduced-motion:reduce)').matches;
+
+const renderSprite = (n, k, f = 0, x) => {
+  const c = document.createElement('canvas');
+  c.width = c.height = Math.ceil(32 * k);
+  const q = c.getContext('2d');
+  q.scale(k, k);
+  q.translate(16, 16);
+  ART[n](q, f, x);
+  return c;
+};
+
+let spriteCache = {};
+
+function renderSprites() {
+  spriteCache = {};
+  for (const n in ART) {
+    spriteCache[n] = [renderSprite(n, pixelRatio, 0), renderSprite(n, pixelRatio, 1)];
+  }
+  spriteCache.wounded = [renderSprite('squid', pixelRatio, 0, 1), renderSprite('squid', pixelRatio, 1, 1)];
+}
+
+function drawSprite(n, f, x, y, a = 0, z = 1) {
+  ctx.save();
+  ctx.translate(x, y);
+  if (a) {
+    ctx.rotate(a);
+  }
+  const s = 32 * z;
+  ctx.drawImage(spriteCache[n][f], -s / 2, -s / 2, s, s);
+  ctx.restore();
+}
+
+const ENEMY_TYPES = {
+  jellyfish: {
+    p: 40,
+    c: '#ff7d9d',
+  },
+  ray: {
+    p: 60,
+    c: '#4cc7b8',
+  },
+  anglerfish: {
+    p: 90,
+    c: '#9b7fd6',
+  },
+  squid: {
+    p: 150,
+    c: '#ff8a3c',
+    hp: 2,
+  },
+};
+
+for (const n in ENEMY_TYPES) {
+  const e = document.createElement('figure');
+  e.append(
+    renderSprite(n, 5),
+    {
+      jellyfish: 'Medusa',
+      ray: 'Manta',
+      anglerfish: 'Rape',
+      squid: 'Calamar',
+    }[n],
+    document.createElement('br'),
+    ENEMY_TYPES[n].p + ' pts',
+  );
+  byId('bestiary').append(e);
+}
+
+const audio = createAudio();
+
+const { wake: wakeAudio, tone: tone, noise: noise } = audio;
+
+// Routes: points joined by a Catmull-Rom curve and measured by distance, for constant speed.
+function createRoute(pts) {
+  const o = [];
+  let len = 0;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i - 1] || pts[i],
+      b = pts[i],
+      c = pts[i + 1],
+      d = pts[i + 2] || c;
+    for (let s = 0; s < 14; s++) {
+      const t = s / 14,
+        f = (k) =>
+          0.5 *
+          (2 * b[k] +
+            (c[k] - a[k]) * t +
+            (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t +
+            (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t * t * t);
+      const p = {
+          x: f(0),
+          y: f(1),
+        },
+        q = o[o.length - 1];
+      if (q) {
+        len += Math.hypot(p.x - q.x, p.y - q.y);
+      }
+      p.l = len;
+      o.push(p);
+    }
+  }
+  const e = pts[pts.length - 1],
+    q = o[o.length - 1];
+  len += Math.hypot(e[0] - q.x, e[1] - q.y);
+  o.push({
+    x: e[0],
+    y: e[1],
+    l: len,
+  });
+  return {
+    o,
+    len,
+  };
+}
+
+function pointAlong(r, d, e) {
+  let i = e.pi || 1;
+  while (i < r.o.length - 1 && r.o[i].l < d) {
+    i++;
+  }
+  e.pi = i;
+  const a = r.o[i - 1],
+    b = r.o[i],
+    t = clamp((d - a.l) / (b.l - a.l || 1), 0, 1);
+  return [a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t];
+}
+
+const ENTRY_ROUTES = {
+  whirl: [
+    [0.32, -0.08],
+    [0.3, 0.2],
+    [0.14, 0.46],
+    [0.28, 0.64],
+    [0.5, 0.55],
+    [0.46, 0.36],
+    [0.26, 0.36],
+    [0.2, 0.52],
+  ],
+  tide: [
+    [-0.1, 0.7],
+    [0.2, 0.66],
+    [0.5, 0.5],
+    [0.78, 0.56],
+    [0.82, 0.4],
+    [0.6, 0.34],
+    [0.42, 0.46],
+  ],
+  cascade: [
+    [0.6, -0.08],
+    [0.78, 0.14],
+    [0.24, 0.3],
+    [0.74, 0.46],
+    [0.34, 0.6],
+    [0.2, 0.44],
+  ],
+  anchor: [
+    [0.5, -0.08],
+    [0.5, 0.3],
+    [0.5, 0.58],
+    [0.24, 0.62],
+    [0.1, 0.42],
+    [0.24, 0.28],
+  ],
+};
+
+const BONUS_ROUTES = {
+  a: [
+    [-0.1, 0.15],
+    [0.3, 0.2],
+    [0.7, 0.45],
+    [0.8, 0.65],
+    [0.5, 0.7],
+    [0.25, 0.5],
+    [0.5, 0.25],
+    [1.1, 0.2],
+  ],
+  b: [
+    [0.3, -0.1],
+    [0.2, 0.3],
+    [0.5, 0.6],
+    [0.8, 0.3],
+    [0.5, 0.15],
+    [0.2, 0.4],
+    [0.3, 0.7],
+    [-0.1, 0.6],
+  ],
+  c: [
+    [-0.1, 0.6],
+    [0.2, 0.3],
+    [0.4, 0.6],
+    [0.6, 0.3],
+    [0.8, 0.6],
+    [1.1, 0.3],
+  ],
+};
+
+const routeToWorld = (p, m) => createRoute(p.map(([x, y]) => [(m ? 1 - x : x) * width, y * height]));
+
+// State
+let mode = 'title',
+  score = 0,
+  level = 1,
+  lives = 3,
+  highScore = 0,
+  nextLife = 5000,
+  time = 0;
+
+highScore = loadHighScore('abyssal');
+
+let enemies = [],
+  spawnQueue = [],
+  shots = [],
+  inkShots = [],
+  pearls = [],
+  particles = [],
+  floatingTexts = [],
+  playerX = width / 2,
+  cooldown = 0,
+  invulnerableFor = 0,
+  respawnTimer = 0,
+  intermissionTimer = 0,
+  introTimer = 0,
+  diveTimer = 2,
+  pearlCount = 0,
+  doubleTimer = false,
+  isBonusWave = false,
+  bonusHits = 0,
+  waveTotal = 0,
+  shakeTimer = 0,
+  banner = ['', ''];
+
+const held = {
+  left: 0,
+  right: 0,
+  fire: 0,
+};
+
+const playerY = () => height - 22;
+const FORMATION = [
+  ['squid', 5],
+  ['anglerfish', 6],
+  ['ray', 8],
+  ['jellyfish', 9],
+];
+
+function homePosition(e) {
+  const s = isLandscape ? 24 : 21.5,
+    k = 1 + 0.05 * Math.sin(time * 1.3),
+    m = e.c - (FORMATION[e.r][1] - 1) / 2;
+  return [
+    width / 2 + m * s * k + Math.sin(time * 0.8) * (isLandscape ? 26 : 10),
+    (isLandscape ? 24 : 36) + e.r * (isLandscape ? 18 : 21) + Math.abs(m) * -1.1 + 4 * k,
+  ];
+}
+
+function startWave() {
+  enemies = [];
+  spawnQueue = [];
+  shots = [];
+  inkShots = [];
+  pearls = [];
+  introTimer = 1.7;
+  diveTimer = 2.5;
+  bonusHits = 0;
+  isBonusWave = level % 4 === 3;
+  if (isBonusWave) {
+    banner = ['Banco de paso', 'No atacan. ¡Derríbalos a todos!'];
+    const ks = Object.keys(ENEMY_TYPES);
+    let t = 1.7;
+    ['a', 'b', 'c', 'a', 'b'].forEach((p, i) => {
+      for (let j = 0; j < 7; j++) {
+        spawnQueue.push({
+          t: t + j * 0.15,
+          k: ks[(i + level) % 4],
+          p: BONUS_ROUTES[p],
+          m: i % 2,
+          pass: 1,
+        });
+      }
+      t += 2.7;
+    });
+  } else {
+    banner = ['Banco ' + level, level === 1 ? 'Mantén pulsado para disparar' : ''];
+    const slots = FORMATION.flatMap(([k, n], r) =>
+        Array.from(
+          {
+            length: n,
+          },
+          (_, c) => ({
+            k,
+            r,
+            c,
+          }),
+        ),
+      ).reverse(),
+      names = Object.keys(ENTRY_ROUTES);
+    let t = 1.5;
+    const per = 7;
+    for (let i = 0; i < 4; i++) {
+      // four flocks of seven
+      const p = ENTRY_ROUTES[names[(i + level - 1) % 4]];
+      slots.splice(0, per).forEach((s, j) =>
+        spawnQueue.push({
+          t: t + (j >> 1) * 0.26 + (j % 2) * 0.04,
+          ...s,
+          p,
+          m: (j % 2) ^ (i & 1),
+        }),
+      );
+      t += 2.1;
+    }
+  }
+  waveTotal = spawnQueue.length;
+}
+
+function startGame() {
+  score = 0;
+  level = 1;
+  lives = 3;
+  nextLife = 5000;
+  pearlCount = 0;
+  doubleTimer = false;
+  playerX = width / 2;
+  invulnerableFor = 1;
+  respawnTimer = intermissionTimer = 0;
+  startWave();
+  setMode('play');
+  [262, 330, 392, 523].forEach((f, i) => tone(f, f, 0.22, 'triangle', 0.08, i * 0.11));
+}
+
+function updateHud() {
+  byId('score').textContent = score;
+  byId('high-score').textContent = highScore;
+  byId('level').textContent = level;
+  byId('lives').textContent = lives;
+}
+
+function setMode(m) {
+  mode = m;
+  updateHud();
+  releaseAll(held);
+  drag = null;
+  const T = {
+    title: [byId('overlay-title').textContent, byId('overlay-text').textContent, byId('start-button').textContent],
+    pause: ['Pausa', 'El batiscafo aguanta la presión.', 'Seguir'],
+    over: [
+      'Fin de la inmersión',
+      score && score >= highScore
+        ? `Nuevo récord: ${score} puntos.`
+        : `${score} puntos. Llegaste al banco ${level}. El récord es ${highScore}.`,
+      'Otra vez',
+    ],
+  }[m];
+  byId('overlay').hidden = !T;
+  byId('overlay').className = m === 'title' ? '' : 'is-dimmed';
+  if (T) {
+    byId('overlay-title').textContent = T[0];
+    byId('overlay-text').textContent = T[1];
+    byId('start-button').textContent = T[2];
+  }
+}
+
+function addScore(n, x, y) {
+  score += n;
+  if (x != null) {
+    floatingTexts.push({
+      x,
+      y,
+      n,
+      t: 0.8,
+    });
+  }
+  if (score >= nextLife) {
+    lives++;
+    nextLife += 10000;
+    floatingTexts.push({
+      x: playerX,
+      y: playerY() - 14,
+      n: '+1 vida',
+      t: 1.5,
+    });
+    tone(500, 1300, 0.4, 'triangle');
+  }
+  if (score > highScore) {
+    highScore = score;
+    saveHighScore('abyssal', highScore);
+  }
+  updateHud();
+}
+
+function spawnParticles(x, y, c, n) {
+  for (let i = 0; i < n; i++) {
+    const a = randomBetween(0, TAU),
+      v = randomBetween(10, 75);
+    particles.push({
+      x,
+      y,
+      vx: Math.cos(a) * v,
+      vy: Math.sin(a) * v,
+      t: randomBetween(0.25, 0.7),
+      r: randomBetween(0.8, 2.6),
+      c: i % 3 ? c : '#e8fff8',
+    });
+  }
+}
+
+function startDive(e) {
+  const s = e.x < width / 2 ? -1 : 1,
+    to = clamp(playerX + randomBetween(-24, 24), 12, width - 12);
+  e.s = 'dive';
+  e.d = 0;
+  e.pi = 1;
+  e.fire = randomBetween(0.35, 0.5);
+  e.rt = createRoute([
+    [e.x, e.y],
+    [clamp(e.x + s * 14, 8, width - 8), e.y - 13],
+    [clamp(e.x + s * 30, 8, width - 8), e.y + 8],
+    [clamp((e.x + to) / 2 - s * 46, 14, width - 14), height * 0.58],
+    [to, height * 0.8],
+    [clamp(to + s * 34, 0, width), height + 24],
+  ]);
+}
+
+function fireInk(e) {
+  if (inkShots.length >= 3 + Math.min(level, 6)) {
+    return;
+  }
+  const v = 88 + Math.min(level, 10) * 6,
+    a = clamp(Math.atan2(playerX - e.x, playerY() - e.y), -0.5, 0.5) + randomBetween(-0.06, 0.06);
+  inkShots.push({
+    x: e.x,
+    y: e.y + 7,
+    vx: Math.sin(a) * v,
+    vy: Math.cos(a) * v,
+  });
+}
+
+function damageEnemy(e) {
+  e.hp--;
+  if (e.hp > 0) {
+    e.flash = 0.1;
+    tone(300, 200, 0.1, 'triangle');
+    return false;
+  }
+  const k = ENEMY_TYPES[e.k],
+    d = e.s === 'dive',
+    n = k.p * (d ? 2 : 1);
+  addScore(n, d || e.k === 'squid' ? e.x : null, e.y);
+  spawnParticles(e.x, e.y, k.c, 14);
+  noise(0.22, 900);
+  tone(420, 90, 0.18, 'triangle', 0.06);
+  vibrate(12);
+  if (isBonusWave) {
+    bonusHits++;
+  } else if (d && !doubleTimer && pearls.length < 4) {
+    pearls.push({
+      x: e.x,
+      y: e.y,
+    });
+  }
+  return true;
+}
+
+function hitPlayer() {
+  if (invulnerableFor > 0 || respawnTimer > 0) {
+    return;
+  }
+  lives--;
+  updateHud();
+  noise(0.9, 420);
+  vibrate(120);
+  shakeTimer = reducedMotion ? 0 : 0.4;
+  spawnParticles(playerX, playerY(), '#f07a35', 40);
+  inkShots = [];
+  shots = [];
+  doubleTimer = false;
+  pearlCount = 0;
+  respawnTimer = 1.5;
+}
+
+function shoot() {
+  if (cooldown > 0 || shots.length >= (doubleTimer ? 6 : 3)) {
+    return;
+  }
+  cooldown = 0.24;
+  (doubleTimer ? [-5, 5] : [0]).forEach((o) =>
+    shots.push({
+      x: playerX + o,
+      y: playerY() - 12,
+    }),
+  );
+  tone(700, 240, 0.12, 'triangle', 0.06);
+}
+
+function update(dt) {
+  time += dt;
+  shakeTimer = Math.max(0, shakeTimer - dt);
+  particles = particles.filter((b) => {
+    b.t -= dt;
+    b.x += b.vx * dt;
+    b.y += b.vy * dt;
+    b.vx *= 0.96;
+    b.vy = b.vy * 0.96 - 24 * dt;
+    return b.t > 0;
+  });
+  floatingTexts = floatingTexts.filter((p) => {
+    p.t -= dt;
+    p.y -= 14 * dt;
+    return p.t > 0;
+  });
+  if (mode !== 'play') {
+    return;
+  }
+  invulnerableFor -= dt;
+  cooldown -= dt;
+  introTimer -= dt;
+  if (respawnTimer > 0) {
+    respawnTimer -= dt;
+    if (respawnTimer <= 0) {
+      if (lives <= 0) {
+        tone(300, 60, 1, 'triangle');
+        setMode('over');
+        return;
+      }
+      playerX = width / 2;
+      invulnerableFor = 2;
+    }
+  } else {
+    playerX = clamp(playerX + (held.right - held.left) * 125 * dt, 12, width - 12);
+    if ((held.fire || drag) && intermissionTimer <= 0) {
+      shoot();
+    }
+  }
+  if (intermissionTimer > 0) {
+    intermissionTimer -= dt;
+    if (intermissionTimer <= 0) {
+      level++;
+      updateHud();
+      startWave();
+    }
+    return;
+  }
+
+  // flocks fly in
+  spawnQueue = spawnQueue.filter((q) => {
+    q.t -= dt;
+    if (q.t > 0) {
+      return true;
+    }
+    const rt = routeToWorld(q.p, q.m);
+    enemies.push({
+      k: q.k,
+      r: q.r,
+      c: q.c,
+      pass: q.pass,
+      hp: isBonusWave ? 1 : ENEMY_TYPES[q.k].hp || 1,
+      s: 'in',
+      d: 0,
+      rt,
+      x: rt.o[0].x,
+      y: rt.o[0].y,
+      a: 0,
+      fire: level > 1 && !isBonusWave && Math.random() < 0.2 ? 0.6 : 9,
+    });
+    return false;
+  });
+  const speed = 120 + Math.min(level, 10) * 5;
+  for (const e of enemies) {
+    const ox = e.x,
+      oy = e.y;
+    e.flash = (e.flash || 0) - dt;
+    if (e.s === 'in' || e.s === 'dive') {
+      e.d += speed * (e.s === 'dive' ? 0.88 : 1.08) * dt;
+      [e.x, e.y] = pointAlong(e.rt, e.d, e);
+      if (e.d / e.rt.len > e.fire) {
+        fireInk(e);
+        e.fire = e.s === 'dive' && level > 2 && e.fire < 0.55 ? 0.66 : 9;
+      }
+      if (e.d >= e.rt.len) {
+        if (e.pass) {
+          e.gone = 1;
+          continue;
+        }
+        if (e.s === 'dive') {
+          e.x = homePosition(e)[0];
+          e.y = -18;
+        }
+        e.s = 'home';
+      }
+    } else {
+      const [hx, hy] = homePosition(e);
+      if (e.s === 'home') {
+        const dx = hx - e.x,
+          dy = hy - e.y,
+          l = Math.hypot(dx, dy),
+          v = speed * dt;
+        if (l <= v + 1) {
+          e.s = 'hold';
+        } else {
+          e.x += (dx / l) * v;
+          e.y += (dy / l) * v;
+        }
+      }
+      if (e.s === 'hold') {
+        e.x = hx;
+        e.y = hy;
+      }
+    }
+    let want = 0;
+    if (e.s !== 'hold' && (e.x !== ox || e.y !== oy)) {
+      want = Math.atan2(e.y - oy, e.x - ox) - Math.PI / 2;
+    }
+    if (e.k === 'jellyfish') {
+      want = e.s === 'hold' ? 0 : clamp((e.x - ox) * 0.25, -0.5, 0.5);
+    }
+    let da = (want - e.a) % TAU;
+    if (da > Math.PI) {
+      da -= TAU;
+    }
+    if (da < -Math.PI) {
+      da += TAU;
+    }
+    e.a += da * Math.min(1, dt * 10);
+    if (respawnTimer <= 0 && invulnerableFor <= 0 && !e.pass && Math.hypot(e.x - playerX, e.y - playerY()) < 14) {
+      e.hp = 1;
+      if (damageEnemy(e)) {
+        e.gone = 1;
+      }
+      hitPlayer();
+    }
+  }
+  // dives
+  if (!isBonusWave && !spawnQueue.length && respawnTimer <= 0) {
+    diveTimer -= dt;
+    const hold = enemies.filter((e) => e.s === 'hold'),
+      out = enemies.filter((e) => e.s === 'dive').length;
+    if (diveTimer <= 0 && hold.length && out < 2 + Math.min((level / 2) | 0, 4)) {
+      diveTimer = randomBetween(0.8, 2) * Math.pow(0.92, Math.min(level - 1, 10)) * (enemies.length < 7 ? 0.55 : 1);
+      const e = hold[(Math.random() * hold.length) | 0];
+      startDive(e);
+      tone(520, 170, 0.5, 'sine', 0.05);
+      if (e.k === 'squid') {
+        hold
+          .filter((q) => q.k === 'anglerfish' && Math.abs(q.x - e.x) < 26)
+          .slice(0, 2)
+          .forEach(startDive);
+      } // escort
+    }
+  }
+  // torpedoes
+  shots = shots.filter((s) => {
+    for (let k = 0; k < 2; k++) {
+      s.y -= 150 * dt;
+      if (s.y < -6) {
+        return false;
+      }
+      const e = enemies.find((e) => !e.gone && Math.abs(e.x - s.x) < 9.5 && Math.abs(e.y - s.y) < 10);
+      if (e) {
+        if (damageEnemy(e)) {
+          e.gone = 1;
+        }
+        return false;
+      }
+    }
+    return true;
+  });
+  enemies = enemies.filter((e) => !e.gone);
+  inkShots = inkShots.filter((b) => {
+    b.x += b.vx * dt;
+    b.y += b.vy * dt;
+    if (respawnTimer <= 0 && invulnerableFor <= 0 && Math.hypot(b.x - playerX, b.y - playerY()) < 8.5) {
+      b.hit = 1;
+    }
+    return b.y < height + 8;
+  });
+  if (inkShots.some((b) => b.hit)) {
+    hitPlayer();
+  }
+  pearls = pearls.filter((p) => {
+    p.y += 52 * dt;
+    if (respawnTimer <= 0 && Math.hypot(p.x - playerX, p.y - playerY()) < 16) {
+      pearlCount++;
+      addScore(25);
+      tone(700 + pearlCount * 110, 900 + pearlCount * 140, 0.16, 'triangle');
+      if (pearlCount >= 5) {
+        pearlCount = 0;
+        doubleTimer = true;
+        pearls.forEach((q) => (q.y = height + 99));
+        floatingTexts.push({
+          x: playerX,
+          y: playerY() - 14,
+          n: 'Torpedo doble',
+          t: 1.6,
+        });
+        tone(520, 1560, 0.45, 'triangle');
+      }
+      return false;
+    }
+    return p.y < height + 6;
+  });
+  if (!enemies.length && !spawnQueue.length && respawnTimer <= 0) {
+    intermissionTimer = 2.2;
+    inkShots = [];
+    if (isBonusWave) {
+      const all = bonusHits === waveTotal,
+        n = all ? 3000 : bonusHits * 50;
+      banner = [all ? '¡Pleno!' : `${bonusHits} de ${waveTotal}`, '+' + n + ' puntos'];
+      addScore(n);
+    } else {
+      banner = ['Banco superado', '+' + 200 * level + ' puntos'];
+      addScore(200 * level);
+    }
+    [392, 523, 659].forEach((f, i) => tone(f, f, 0.2, 'triangle', 0.08, i * 0.1));
+  }
+}
+
+// Rendering
+let backdrop;
+
+function paintBackdrop() {
+  backdrop = document.createElement('canvas');
+  backdrop.width = canvas.width;
+  backdrop.height = canvas.height;
+  const c = backdrop.getContext('2d');
+  c.scale(pixelRatio, pixelRatio);
+  let q = c.createLinearGradient(0, 0, 0, height);
+  q.addColorStop(0, '#157f86');
+  q.addColorStop(0.45, '#0b4f5e');
+  q.addColorStop(1, '#062a38');
+  c.fillStyle = q;
+  c.fillRect(0, 0, width, height);
+  for (const [x, w, a] of [
+    [0.12, 0.1, 0.1],
+    [0.34, 0.18, 0.08],
+    [0.68, 0.12, 0.1],
+  ]) {
+    // light shafts
+    q = c.createLinearGradient(0, 0, 0, height * 0.75);
+    q.addColorStop(0, `rgba(190,255,235,${a * 1.6})`);
+    q.addColorStop(1, 'rgba(190,255,235,0)');
+    shape(c, q, (c) => {
+      c.moveTo(x * width, 0);
+      c.lineTo((x + w) * width, 0);
+      c.lineTo((x + w * 1.7 + 0.14) * width, height * 0.75);
+      c.lineTo((x + 0.1) * width, height * 0.75);
+    });
+  }
+  const wall = (col, d, s) => {
+    for (const m of [0, 1]) {
+      shape(c, col, (c) => {
+        const X = (v) => (m ? width - v : v);
+        c.moveTo(X(0), height * 0.3);
+        for (let y = height * 0.3; y <= height; y += height * 0.07) {
+          c.quadraticCurveTo(
+            X(d * (y / height - 0.25) * (1.2 + Math.sin(y * s + m * 2) * 0.5)),
+            y,
+            X(d * (y / height - 0.25) * (0.8 + Math.sin(y * s * 1.7 + m) * 0.3)),
+            y + height * 0.035,
+          );
+        }
+        c.lineTo(X(0), height + 20);
+      });
+    }
+  };
+  wall('#0a4452', width * 0.24, 0.05);
+  wall('#073340', width * 0.15, 0.08);
+  shape(c, '#041d28', (c) => {
+    c.moveTo(0, height);
+    for (let x = 0; x <= width; x += 4) {
+      c.lineTo(x, height - 8 - 4 * Math.sin(x / 19) - 2 * Math.sin(x / 7));
+    }
+    c.lineTo(width, height);
+  });
+  c.lineCap = 'round';
+  const coral = (x, y, a, l, w, col) => {
+    if (l < 2.5) {
+      return;
+    }
+    const X = x + Math.cos(a) * l,
+      Y = y + Math.sin(a) * l;
+    c.strokeStyle = col;
+    c.lineWidth = w;
+    c.beginPath();
+    c.moveTo(x, y);
+    c.lineTo(X, Y);
+    c.stroke();
+    coral(X, Y, a - 0.45, l * 0.72, w * 0.75, col);
+    coral(X, Y, a + 0.4, l * 0.68, w * 0.75, col);
+  };
+  coral(width * 0.07, height - 6, -1.45, 13, 3, '#a8405a');
+  coral(width * 0.93, height - 6, -1.7, 15, 3, '#8a4a2e');
+  coral(width * 0.19, height - 8, -1.6, 7, 2, '#2b6f6b');
+  coral(width * 0.82, height - 9, -1.5, 8, 2, '#7a3050');
+}
+
+const bubbles = Array.from(
+  {
+    length: 26,
+  },
+  () => [Math.random(), Math.random(), randomBetween(0.5, 2), randomBetween(0.02, 0.07)],
+);
+
+function drawBanner(s, y, z, c = '#f4fbef') {
+  ctx.font = `400 ${z}px 'Lilita One','Trebuchet MS',sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = '#04222b';
+  ctx.lineJoin = 'round';
+  ctx.strokeText(s, width / 2, y);
+  ctx.fillStyle = c;
+  ctx.fillText(s, width / 2, y);
+}
+
+function draw() {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(backdrop, 0, 0);
+  ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+  if (shakeTimer > 0) {
+    ctx.translate(randomBetween(-2, 2), randomBetween(-2, 2));
+  }
+  ctx.strokeStyle = '#c9fff055';
+  ctx.lineWidth = 0.6;
+  for (const [x, y, r, v] of bubbles) {
+    const yy = reducedMotion ? y : (((y - time * v) % 1) + 1) % 1;
+    ctx.beginPath();
+    ctx.arc(x * width + Math.sin(time + x * 40) * 3, yy * height, r, 0, TAU);
+    ctx.stroke();
+  }
+  if (mode !== 'title') {
+    for (const p of pearls) {
+      drawSprite('pearl', 0, p.x, p.y);
+    }
+    for (const e of enemies) {
+      drawSprite(
+        e.k === 'squid' && ((e.hp < 2 && !e.pass) || e.flash > 0) ? 'wounded' : e.k,
+        ((time * 4 + (e.c || 0)) % 2) | 0,
+        e.x,
+        e.y,
+        e.a,
+      );
+    }
+    for (const s of shots) {
+      drawSprite('torpedo', 0, s.x, s.y);
+    }
+    for (const b of inkShots) {
+      drawSprite('ink', 0, b.x, b.y);
+    }
+  }
+  if (respawnTimer <= 0 && mode !== 'over' && !(mode === 'play' && invulnerableFor > 0 && ((time * 9) | 0) % 2)) {
+    const y = playerY() + (reducedMotion ? 0 : Math.sin(time * 2) * 0.8);
+    drawSprite('sub', 0, playerX, y);
+    if (doubleTimer) {
+      ctx.fillStyle = '#ffe08a';
+      for (const o of [-5, 5]) {
+        ctx.beginPath();
+        ctx.roundRect(playerX + o - 1.2, y - 10, 2.4, 7, 1);
+        ctx.fill();
+      }
+    }
+  }
+  for (const b of particles) {
+    ctx.globalAlpha = Math.min(1, b.t * 3);
+    ctx.fillStyle = b.c;
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, b.r, 0, TAU);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  if (mode === 'play' || mode === 'pause') {
+    for (let i = 0; i < 5; i++) {
+      ctx.beginPath();
+      ctx.arc(9 + i * 7, height - 6, 2.3, 0, TAU);
+      ctx.fillStyle = doubleTimer || i < pearlCount ? '#ffe3d6' : '#0a4452';
+      ctx.fill();
+    }
+  }
+  ctx.textAlign = 'center';
+  ctx.font = "400 10px 'Lilita One','Trebuchet MS',sans-serif";
+  ctx.fillStyle = '#f4fbef';
+  for (const p of floatingTexts) {
+    ctx.fillText(p.n, clamp(p.x, 32, width - 32), p.y);
+  }
+  if (mode === 'play' && (introTimer > 0 || intermissionTimer > 0)) {
+    drawBanner(banner[0], height * 0.48, 22, '#ffe3d6');
+    if (banner[1]) {
+      drawBanner(banner[1], height * 0.48 + 16, 11);
+    }
+  }
+}
+
+let lastFrame = 0;
+
+function frame(t) {
+  const dt = Math.min(0.033, (t - lastFrame) / 1000 || 0);
+  lastFrame = t;
+  if (mode !== 'pause') {
+    update(dt);
+  }
+  draw();
+  requestAnimationFrame(frame);
+}
+
+function resize() {
+  const b = byId('viewport').getBoundingClientRect();
+  if (!b.width || !b.height) {
+    return;
+  }
+  const r = b.width / b.height,
+    w2 = r > 1.05,
+    w = w2 ? clamp(215 * r, 228, 370) : 220,
+    h = w2 ? 215 : clamp(220 / r, 250, 370),
+    s = Math.min(b.width / w, b.height / h),
+    k = s * Math.min(devicePixelRatio || 1, 2.5);
+  if (backdrop && Math.abs(w - width) < 0.5 && Math.abs(h - height) < 0.5 && Math.abs(k - pixelRatio) < 0.01) {
+    return;
+  }
+  const turned = backdrop && w2 !== isLandscape;
+  playerX = clamp((playerX * w) / width, 12, w - 12);
+  width = w;
+  height = h;
+  pixelRatio = k;
+  isLandscape = w2;
+  canvas.width = Math.round(width * pixelRatio);
+  canvas.height = Math.round(height * pixelRatio);
+  canvas.style.width = width * s + 'px';
+  canvas.style.height = height * s + 'px';
+  renderSprites();
+  paintBackdrop();
+  if (turned) {
+    inkShots = [];
+    shots = [];
+    enemies.forEach((e) => {
+      if (e.pass) {
+        e.gone = 1;
+      } else if (e.s !== 'hold') {
+        e.s = 'home';
+        e.x = clamp(e.x, 0, width);
+        e.y = clamp(e.y, -18, height * 0.5);
+      }
+    });
+    if (mode === 'play') {
+      setMode('pause');
+    }
+  }
+}
+
+// Input
+let drag = null;
+
+canvas.addEventListener('pointerdown', (v) => {
+  v.preventDefault();
+  wakeAudio();
+  if (mode !== 'play') {
+    return;
+  }
+  drag = {
+    id: v.pointerId,
+    x: v.clientX,
+  };
+  canvas.setPointerCapture(v.pointerId);
+});
+
+canvas.addEventListener('pointermove', (v) => {
+  if (!drag || v.pointerId !== drag.id) {
+    return;
+  }
+  if (respawnTimer <= 0) {
+    playerX = clamp(playerX + (((v.clientX - drag.x) * width) / canvas.clientWidth) * 1.25, 12, width - 12);
+  }
+  drag.x = v.clientX;
+});
+
+for (const n of ['pointerup', 'pointercancel']) {
+  canvas.addEventListener(n, (v) => {
+    if (drag && v.pointerId === drag.id) {
+      drag = null;
+    }
+  });
+}
+
+function togglePause() {
+  if (mode === 'play') {
+    setMode('pause');
+  } else if (mode === 'pause') {
+    setMode('play');
+  }
+}
+
+bindControls({
+  held: held,
+  audio,
+  isPlaying: () => mode === 'play',
+  onTogglePause: togglePause,
+  onStart: () => {
+    if (mode === 'pause') {
+      setMode('play');
+    } else {
+      startGame();
+    }
+  },
+  onAway: () => {
+    if (mode === 'play') {
+      setMode('pause');
+    }
+  },
+});
+
+resize();
+playerX = width / 2;
+setMode('title');
+new ResizeObserver(resize).observe(byId('viewport'));
+requestAnimationFrame(frame);

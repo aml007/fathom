@@ -1,0 +1,28 @@
+{
+  "name": "fathom",
+  "version": "1.0.0",
+  "description": "Five original arcade games, from deep space to the bottom of the sea. Plain HTML, CSS and JavaScript.",
+  "author": "Alberto M.L.",
+  "homepage": "https://aml007.github.io/fathom/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/aml007/fathom.git"
+  },
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "npx http-server . -p 8080 -c-1",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.0.0",
+    "@playwright/test": "^1.50.0",
+    "eslint": "^9.0.0",
+    "globals": "^15.0.0",
+    "http-server": "^14.1.1",
+    "prettier": "^3.4.0"
+  }
+}

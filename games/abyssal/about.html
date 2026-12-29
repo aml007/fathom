@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <title>Cómo está hecho Abisal · Fathom</title>
+    <meta name="description" content="El reto técnico de Abisal y cómo se resolvió." />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="../../assets/images/icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="../../assets/styles/about.css" />
+  </head>
+  <body style="--ground: #04161f; --accent: #7fe0d0; --ink: #fff; --side: #0b4f5e">
+    <main>
+      <nav><a href="../../index.html#abyssal">Volver a −10.900 m</a></nav>
+      <h1>Abisal</h1>
+      <h2>El reto</h2>
+      <p>
+        Bandadas que entran haciendo piruetas, forman y se lanzan en picado sin que ninguna criatura parezca un robot.
+      </p>
+      <h2>La decisión clave</h2>
+      <p>
+        Cada criatura alterna cuatro estados: entrar, volver a su sitio, esperar y atacar. Los recorridos se dibujan con
+        unos pocos puntos unidos por una curva de Catmull-Rom y se miden por distancia, no por tiempo; por eso nadan a
+        velocidad constante.
+      </p>
+      <div class="actions"><a class="play" href="index.html">Jugar</a><a href="game.js">Ver el código</a></div>
+    </main>
+    <aside>
+      <img
+        src="../../assets/images/abyssal-screenshot.webp"
+        width="700"
+        height="1000"
+        alt="Captura de una partida de Abisal"
+      />
+    </aside>
+  </body>
+</html>

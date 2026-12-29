@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <title>Cómo está hecho Mar de fondo · Fathom</title>
+    <meta name="description" content="El reto técnico de Mar de fondo y cómo se resolvió." />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="../../assets/images/icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="../../assets/styles/about.css" />
+  </head>
+  <body style="--ground: #ffe5b8; --accent: #c93a22; --ink: #0c2236; --side: #134a70">
+    <main>
+      <nav><a href="../../index.html#groundswell">Volver a 0 m</a></nav>
+      <h1>Mar de fondo</h1>
+      <h2>El reto</h2>
+      <p>Explosiones que se encadenan: cada una puede alcanzar minas y submarinos, y las minas explotan a su vez.</p>
+      <h2>El fallo que más enseñó</h2>
+      <p>
+        Al hundir al jefe, el juego se congelaba. El código lo retiraba mientras aún recorría sus escotillas, y solo
+        fallaba según cuál cayera la última. Se arregló sacando esa comprobación del recorrido y probando los seis
+        órdenes posibles.
+      </p>
+      <div class="actions"><a class="play" href="index.html">Jugar</a><a href="game.js">Ver el código</a></div>
+    </main>
+    <aside>
+      <img
+        src="../../assets/images/groundswell-screenshot.webp"
+        width="700"
+        height="1000"
+        alt="Captura de una partida de Mar de fondo"
+      />
+    </aside>
+  </body>
+</html>

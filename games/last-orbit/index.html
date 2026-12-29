@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <title>Última órbita · Fathom</title>
+    <meta
+      name="description"
+      content="Protege un planeta helado de cazas, sondas y cristales vivos. Juego arcade original para móvil y ordenador."
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="../../assets/images/icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="game.js"></script>
+  </head>
+  <body>
+    <main id="cabinet">
+      <header id="hud">
+        <div><small>Puntos</small><span id="score">0</span></div>
+        <div><small>Récord</small><span id="high-score">0</span></div>
+        <div><small>Sector</small><span id="level">1</span></div>
+        <div><small>Vidas</small><span id="lives">3</span></div>
+        <span class="hud-actions">
+          <button id="sound-button" aria-label="Sonido" aria-pressed="true">
+            <svg viewBox="0 0 20 20">
+              <path d="M3 8v4h3l4 3V5L6 8z" />
+              <path class="icon-on" d="M13 8q1.500 2 0 4M15.500 6q3 4 0 8" />
+              <path class="icon-off" d="M13.500 8l4 4M17.500 8l-4 4" />
+            </svg>
+          </button>
+          <button id="pause-button" aria-label="Pausa">
+            <svg viewBox="0 0 20 20"><path d="M7 5v10M13 5v10" stroke-width="3" /></svg>
+          </button>
+        </span>
+      </header>
+
+      <section id="stage">
+        <div id="viewport"><canvas id="screen" aria-label="Pantalla de juego"></canvas></div>
+        <div id="overlay">
+          <h1 id="overlay-title">Última órbita</h1>
+          <div id="bestiary"></div>
+          <p id="overlay-text">
+            Arrastra el dedo para moverte y disparar, o usa los mandos. El escudo para los disparos. En el quinto sector
+            espera la estación.
+          </p>
+          <div class="overlay-actions">
+            <button id="start-button">Despegar</button><a href="../../index.html#last-orbit">Salir</a>
+          </div>
+        </div>
+      </section>
+
+      <div id="move-pad">
+        <button id="move-left" aria-label="Izquierda">
+          <svg viewBox="0 0 24 24"><path d="M15 4L7 12l8 8" /></svg></button
+        ><button id="move-right" aria-label="Derecha">
+          <svg viewBox="0 0 24 24"><path d="M9 4l8 8-8 8" /></svg>
+        </button>
+      </div>
+      <button id="shield-button">
+        <svg viewBox="0 0 24 24"><path d="M12 2.500l8 3v6c0 5-3.500 8.500-8 10-4.500-1.500-8-5-8-10v-6z" /></svg>Escudo
+      </button>
+      <button id="fire-button">Fuego</button>
+    </main>
+  </body>
+</html>
