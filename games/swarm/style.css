@@ -1,22 +1,22 @@
 @font-face {
-  font-family: 'Fredoka';
-  src: url('../../assets/fonts/fredoka-latin-wght-normal.woff2') format('woff2');
+  font-family: 'Sora';
+  src: url('../../assets/fonts/sora-latin-wght-normal.woff2') format('woff2');
   font-weight: 300 700;
   font-display: swap;
 }
 @font-face {
-  font-family: 'Titan One';
-  src: url('../../assets/fonts/titan-one-latin-400-normal.woff2') format('woff2');
-  font-weight: 400;
+  font-family: 'Unbounded';
+  src: url('../../assets/fonts/unbounded-latin-wght-normal.woff2') format('woff2');
+  font-weight: 200 900;
   font-display: swap;
 }
 
 :root {
   color-scheme: light;
-  --case: #e4577c;
-  --edge: #94284a;
-  --ink: #1a1d45;
-  --foam: #fff6e6;
+  --case: #9a86f5;
+  --edge: #4a38a8;
+  --ink: #0c0a24;
+  --foam: #f7f2ff;
 }
 * {
   box-sizing: border-box;
@@ -35,7 +35,7 @@ body {
   background: var(--case);
   color: var(--ink);
   font:
-    500 17px/1.35 'Fredoka',
+    500 17px/1.35 'Sora',
     'Trebuchet MS',
     sans-serif;
   overflow: hidden;
@@ -80,7 +80,7 @@ button:focus-visible {
 #hud div {
   line-height: 1.05;
   font:
-    400 19px/1.05 'Titan One',
+    700 17px/1.05 'Unbounded',
     'Trebuchet MS',
     sans-serif;
   font-variant-numeric: tabular-nums;
@@ -88,7 +88,7 @@ button:focus-visible {
 #hud small {
   display: block;
   font:
-    500 14px/1.1 'Fredoka',
+    500 14px/1.1 'Sora',
     'Trebuchet MS',
     sans-serif;
 }
@@ -128,7 +128,7 @@ button:focus-visible {
   border-radius: 18px;
   box-shadow:
     0 0 0 3px var(--edge),
-    inset 0 0 0 3px #2c3069;
+    inset 0 0 0 3px #2a2460;
   overflow: hidden;
 }
 #viewport {
@@ -157,7 +157,7 @@ button:focus-visible {
   display: none;
 }
 #overlay.is-dimmed {
-  background: #141c48d9;
+  background: #0c0a24d9;
   border-radius: 11px;
   padding-bottom: 12px;
   justify-content: center;
@@ -166,11 +166,11 @@ button:focus-visible {
 #overlay h1 {
   margin: 0;
   font:
-    400 clamp(34px, 11.5vmin, 54px)/1 'Titan One',
+    800 clamp(34px, 10.5vmin, 50px)/1 'Unbounded',
     'Trebuchet MS',
     sans-serif;
   color: var(--foam);
-  text-shadow: 0 4px 0 #94284a;
+  text-shadow: 0 0 24px #8a5df0;
   text-wrap: balance;
 }
 #overlay.is-dimmed h1 {
@@ -204,7 +204,7 @@ button:focus-visible {
   background: var(--case);
   color: var(--ink);
   font:
-    400 21px/1 'Titan One',
+    700 17px/1 'Unbounded',
     'Trebuchet MS',
     sans-serif;
   padding: 10px 32px;
@@ -220,38 +220,32 @@ button:focus-visible {
 #move-pad {
   grid-area: pad;
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-#move-pad button,
-#fire-button {
-  height: clamp(68px, 13vh, 104px);
-  display: grid;
   place-items: center;
-}
-#move-pad button {
+  height: clamp(104px, 18vh, 148px);
   background: var(--ink);
-  box-shadow: 0 6px 0 #0c0e28;
+  border-radius: 24px;
+  box-shadow: 0 6px 0 var(--edge);
+  touch-action: none;
 }
-#move-left {
-  border-radius: 20px;
+#move-pad i {
+  width: clamp(54px, 9vh, 74px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff, var(--foam) 45%, var(--edge) 130%);
+  box-shadow: 0 0 0 14px #ffffff14;
 }
-#move-right {
-  border-radius: 20px;
+#move-pad,
+#fire-button {
+  align-self: end;
 }
-#move-pad svg {
-  width: 34px;
-  fill: none;
-  stroke: var(--foam);
-  stroke-width: 4;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+#fire-button {
+  height: clamp(104px, 18vh, 148px);
 }
 #fire-button {
   grid-area: fire;
   background: var(--foam);
   font:
-    400 20px/1 'Titan One',
+    700 17px/1 'Unbounded',
     'Trebuchet MS',
     sans-serif;
   box-shadow: 0 6px 0 var(--edge);
@@ -260,7 +254,7 @@ button:focus-visible {
 #move-pad .is-pressed,
 #fire-button.is-pressed {
   transform: translateY(5px);
-  box-shadow: 0 1px 0 #0c0e28;
+  box-shadow: 0 1px 0 #2a1f6b;
 }
 @media (orientation: landscape) and (max-height: 540px) {
   #cabinet {
@@ -335,4 +329,19 @@ button:focus-visible {
   color: inherit;
   padding: 12px 0;
   text-underline-offset: 4px;
+}
+
+@media (orientation: landscape) and (max-height: 540px) {
+  #move-pad {
+    height: auto;
+    width: 100%;
+    aspect-ratio: 1;
+    max-height: 46vh;
+  }
+  #move-pad i {
+    width: 44%;
+  }
+  #fire-button {
+    height: 68px;
+  }
 }

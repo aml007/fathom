@@ -208,6 +208,96 @@ a {
   font: 800 27px/1 var(--display);
 }
 
+/* The asteroid belt */
+.swarm {
+  --floor: var(--void);
+  --size: min(33vw, 54svh);
+  --ink: linear-gradient(180deg, #fff, #cdb8ff 55%, #8a5df0);
+  --unit: #e4d8ff;
+  background:
+    radial-gradient(90vw 62svh at 62% 42%, #43289499, transparent 72%),
+    linear-gradient(var(--void), #0c0a24 45%, var(--void));
+}
+/* Long units sit under their number */
+.swarm .altitude,
+.firing-line .altitude {
+  top: 9%;
+}
+.swarm .altitude small,
+.firing-line .altitude small {
+  display: block;
+  margin: 0.4em 0 0 0.1em;
+  font-size: 0.14em;
+  line-height: 1;
+}
+.swarm .far,
+.swarm .near {
+  left: 0;
+  width: 100%;
+  object-fit: cover;
+}
+.swarm .far {
+  top: 4%;
+  height: 72%;
+  --pull: -8;
+}
+.swarm .near {
+  top: 26%;
+  height: 72%;
+  object-position: 100% 50%;
+  --pull: 10;
+}
+.swarm .ring {
+  right: 9vw;
+  top: 7%;
+  height: 40svh;
+  --pull: -16;
+}
+.swarm .lantern {
+  left: 44vw;
+  top: 58%;
+  height: 21svh;
+  --pull: 30;
+}
+
+/* Mars, behind the fleet */
+.firing-line {
+  --floor: var(--void);
+  --size: min(37vw, 54svh);
+  --ink: linear-gradient(180deg, #fffaf4, #ffd9c0 85%);
+  --unit: #ffe4d2;
+  background:
+    radial-gradient(80vw 80svh at 68% 42%, #7d211b66, transparent 72%),
+    linear-gradient(var(--void), #170a10 45%, var(--void));
+}
+.firing-line .mars {
+  right: 6vw;
+  top: 7%;
+  height: 82svh;
+  --pull: -6;
+}
+.firing-line .warship {
+  right: 15vw;
+  top: 3%;
+  height: 66svh;
+  rotate: 24deg;
+  --pull: 12;
+}
+.firing-line .escort {
+  right: 4vw;
+  top: 14%;
+  height: 30svh;
+  rotate: 24deg;
+  --pull: 4;
+}
+.firing-line .fighter {
+  left: 42vw;
+  top: 47%;
+  height: 32svh;
+  z-index: 2;
+  --pull: 30;
+}
+
 /* Deep space */
 .stellar-tug {
   --floor: var(--void);
@@ -374,95 +464,6 @@ a {
   height: 26svh;
   z-index: 2;
   --pull: 22;
-}
-
-/* The jet stream, above a sea of clouds */
-.headwind {
-  --floor: var(--stratosphere);
-  --size: min(25vw, 44svh);
-  --ink: linear-gradient(180deg, #fffaf0, #ffe0cc 85%);
-  --unit: #fffaf0;
-  background: linear-gradient(var(--stratosphere), #34609f 26%, #8f8fc4 44%, #f4b8a4 60%, var(--stratosphere) 92%);
-}
-.headwind .stars {
-  opacity: 0.35;
-  mask-image: linear-gradient(#000, transparent 35%);
-}
-.headwind .altitude {
-  top: 12%;
-}
-.headwind .flock {
-  right: 9vw;
-  top: 5%;
-  height: 15svh;
-  --pull: -18;
-}
-.headwind .far {
-  left: 0;
-  top: 42%;
-  width: 100%;
-  height: 42%;
-  object-fit: cover;
-  object-position: 40% 0;
-  --pull: 5;
-}
-.headwind .near {
-  left: 0;
-  top: 42%;
-  width: 100%;
-  height: 59%;
-  object-fit: cover;
-  object-position: 60% 0;
-  --pull: 9;
-}
-.headwind .plane {
-  right: 33vw;
-  top: 47%;
-  height: 25svh;
-  rotate: 24deg;
-  z-index: 2;
-  --pull: 30;
-}
-
-/* Low over the islands, seen from above */
-.airmail {
-  --floor: var(--stratosphere);
-  --size: min(33vw, 58svh);
-  background: linear-gradient(var(--stratosphere), #1f6f94 20%, #1f8fa8 48%, #1b6a90 74%, var(--stratosphere));
-}
-.airmail .archipelago,
-.airmail .shreds {
-  left: 0;
-  top: -6%;
-  width: 100%;
-  height: 112%;
-  object-fit: cover;
-  object-position: 62% 50%;
-  mask-image: linear-gradient(transparent, #000 24%, #000 66%, transparent 92%);
-}
-.airmail .archipelago {
-  --pull: 4;
-}
-.airmail .shreds {
-  z-index: 1;
-  opacity: 0.55;
-  --pull: 18;
-}
-.airmail .altitude {
-  top: 11%;
-}
-.airmail .gulls {
-  right: 13vw;
-  top: 9%;
-  height: 13svh;
-  --pull: -14;
-}
-.airmail .seaplane {
-  left: 60vw;
-  top: 53%;
-  height: 25svh;
-  z-index: 2;
-  --pull: 26;
 }
 
 /* Sea level */
@@ -654,6 +655,51 @@ a {
     margin-top: 18px;
   }
 
+  .swarm,
+  .firing-line {
+    --size: 43vw;
+  }
+  .swarm .far {
+    top: 14%;
+    height: 46%;
+  }
+  .swarm .near {
+    top: 30%;
+    height: 62%;
+    object-position: 97% 50%;
+  }
+  .swarm .ring {
+    right: 9vw;
+    top: 34%;
+    height: 31svh;
+  }
+  .swarm .lantern {
+    left: 9vw;
+    top: 58%;
+    height: 14svh;
+  }
+  .firing-line .mars {
+    right: -34vw;
+    top: 17%;
+    width: 118vw;
+    height: auto;
+  }
+  .firing-line .warship {
+    right: 12vw;
+    top: 26%;
+    height: 44svh;
+  }
+  .firing-line .escort {
+    right: 8vw;
+    top: 13%;
+    height: 17svh;
+  }
+  .firing-line .fighter {
+    left: 7vw;
+    top: 50%;
+    height: 21svh;
+  }
+
   .stellar-tug {
     --size: 21vw;
   }
@@ -742,52 +788,6 @@ a {
     top: 38%;
     width: 78vw;
     height: auto;
-  }
-
-  .headwind {
-    --size: 29vw;
-  }
-  .headwind .altitude {
-    top: 21%;
-  }
-  .headwind .flock {
-    right: 16vw;
-    top: 7%;
-    height: 10svh;
-  }
-  .headwind .far {
-    top: 36%;
-    height: 36%;
-  }
-  .headwind .near {
-    top: 41%;
-    height: 60%;
-    object-position: 76% 0;
-  }
-  .headwind .plane {
-    right: 40vw;
-    top: 40%;
-    height: 21svh;
-  }
-
-  .airmail {
-    --size: 45vw;
-  }
-  .airmail .altitude {
-    top: 17%;
-  }
-  .airmail .archipelago {
-    object-position: 74% 50%;
-  }
-  .airmail .gulls {
-    right: 18vw;
-    top: 6%;
-    height: 9svh;
-  }
-  .airmail .seaplane {
-    left: 5vw;
-    top: 47%;
-    height: 18svh;
   }
 
   .groundswell {

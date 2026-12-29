@@ -27,14 +27,14 @@
       type="font/woff2"
       crossorigin
     />
-    <link rel="stylesheet" href="assets/styles/site.css?v=8" />
-    <script type="module" src="assets/scripts/site.js?v=8"></script>
+    <link rel="stylesheet" href="assets/styles/site.css?v=9" />
+    <script type="module" src="assets/scripts/site.js?v=9"></script>
   </head>
   <body>
-    <a class="skip-link" href="#stellar-tug">Ir a los juegos</a>
+    <a class="skip-link" href="#swarm">Ir a los juegos</a>
     <div class="sounding" aria-hidden="true"><output id="altimeter"></output></div>
     <main>
-      <section class="scene opening" id="top" data-metres="100000000000">
+      <section class="scene opening" id="top" data-metres="1000000000000">
         <img class="stars" src="assets/scenes/stars.svg" width="1600" height="1200" alt="" />
         <h1>
           <picture
@@ -49,6 +49,64 @@
         <div class="caption">
           <p>Ocho juegos originales inspirados en las recreativas de los 80, cada uno a su altura.</p>
           <p class="hint">Desliza y cae</p>
+        </div>
+      </section>
+      <section class="scene swarm" id="swarm" data-metres="300000000000" aria-labelledby="swarm-title">
+        <img class="stars" src="assets/scenes/stars.svg" width="1600" height="1200" alt="" loading="lazy" /><img
+          class="far"
+          src="assets/scenes/belt-far.svg"
+          width="2400"
+          height="900"
+          alt=""
+          loading="lazy"
+        />
+        <p class="altitude"><span>300</span><small>millones de km</small></p>
+        <img class="ring" src="assets/scenes/crystal-ring.webp" width="804" height="861" alt="" loading="lazy" /><img
+          class="near"
+          src="assets/scenes/belt-near.svg"
+          width="2400"
+          height="900"
+          alt=""
+          loading="lazy"
+        /><img class="lantern" src="assets/scenes/lantern.webp" width="340" height="390" alt="" loading="lazy" />
+        <div class="caption">
+          <div>
+            <h2 id="swarm-title">Enjambre</h2>
+            <p>Brillan, cantan y no quieren visitas.</p>
+          </div>
+          <div class="actions">
+            <a class="play" href="games/swarm/index.html" aria-label="Jugar a Enjambre">Jugar</a
+            ><a href="games/swarm/about.html" aria-label="Cómo está hecho Enjambre">Cómo está hecho</a>
+          </div>
+        </div>
+      </section>
+      <section class="scene firing-line" id="firing-line" data-metres="78000000000" aria-labelledby="firing-line-title">
+        <img class="stars" src="assets/scenes/stars.svg" width="1600" height="1200" alt="" loading="lazy" /><img
+          class="mars"
+          src="assets/scenes/mars.svg"
+          width="1000"
+          height="1000"
+          alt=""
+          loading="lazy"
+        />
+        <p class="altitude"><span>78</span><small>millones de km</small></p>
+        <img class="escort" src="assets/scenes/warship.svg" width="72" height="194" alt="" loading="lazy" /><img
+          class="warship"
+          src="assets/scenes/warship.svg"
+          width="72"
+          height="194"
+          alt=""
+          loading="lazy"
+        /><img class="fighter" src="assets/scenes/fighter.webp" width="796" height="870" alt="" loading="lazy" />
+        <div class="caption">
+          <div>
+            <h2 id="firing-line-title">Línea de fuego</h2>
+            <p>Una flota entera y un solo carril libre.</p>
+          </div>
+          <div class="actions">
+            <a class="play" href="games/firing-line/index.html" aria-label="Jugar a Línea de fuego">Jugar</a
+            ><a href="games/firing-line/about.html" aria-label="Cómo está hecho Línea de fuego">Cómo está hecho</a>
+          </div>
         </div>
       </section>
       <section class="scene stellar-tug" id="stellar-tug" data-metres="1000000000" aria-labelledby="stellar-tug-title">
@@ -158,57 +216,6 @@
           <div class="actions">
             <a class="play" href="games/aurora/index.html" aria-label="Jugar a Aurora">Jugar</a
             ><a href="games/aurora/about.html" aria-label="Cómo está hecho Aurora">Cómo está hecho</a>
-          </div>
-        </div>
-      </section>
-      <section class="scene headwind" id="headwind" data-metres="11000" aria-labelledby="headwind-title">
-        <img class="stars" src="assets/scenes/stars.svg" width="1600" height="1200" alt="" loading="lazy" /><img
-          class="flock"
-          src="assets/scenes/kite-flock.webp"
-          width="892"
-          height="468"
-          alt=""
-          loading="lazy"
-        /><img class="far" src="assets/scenes/clouds-far.svg" width="2400" height="700" alt="" loading="lazy" />
-        <p class="altitude"><span>11.000</span><small>m</small></p>
-        <img class="near" src="assets/scenes/clouds-near.svg" width="2400" height="1100" alt="" loading="lazy" /><img
-          class="plane"
-          src="assets/scenes/plane-climb.webp"
-          width="560"
-          height="897"
-          alt=""
-          loading="lazy"
-        />
-        <div class="caption">
-          <div>
-            <h2 id="headwind-title">Viento en contra</h2>
-            <p>Aquí arriba, hasta el aire toma partido.</p>
-          </div>
-          <div class="actions">
-            <a class="play" href="games/headwind/index.html" aria-label="Jugar a Viento en contra">Jugar</a
-            ><a href="games/headwind/about.html" aria-label="Cómo está hecho Viento en contra">Cómo está hecho</a>
-          </div>
-        </div>
-      </section>
-      <section class="scene airmail" id="airmail" data-metres="300" aria-labelledby="airmail-title">
-        <img class="archipelago" src="assets/scenes/archipelago.svg" width="2400" height="1500" alt="" loading="lazy" />
-        <p class="altitude"><span>300</span><small>m</small></p>
-        <img class="shreds" src="assets/scenes/cloud-shreds.svg" width="2400" height="1500" alt="" loading="lazy" /><img
-          class="gulls"
-          src="assets/scenes/gull-flock.webp"
-          width="978"
-          height="389"
-          alt=""
-          loading="lazy"
-        /><img class="seaplane" src="assets/scenes/seaplane-top.webp" width="722" height="769" alt="" loading="lazy" />
-        <div class="caption">
-          <div>
-            <h2 id="airmail-title">Correo urgente</h2>
-            <p>Las cartas llegan. Los piratas, también.</p>
-          </div>
-          <div class="actions">
-            <a class="play" href="games/airmail/index.html" aria-label="Jugar a Correo urgente">Jugar</a
-            ><a href="games/airmail/about.html" aria-label="Cómo está hecho Correo urgente">Cómo está hecho</a>
           </div>
         </div>
       </section>

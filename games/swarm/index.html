@@ -2,14 +2,14 @@
 <html lang="es">
   <head>
     <meta charset="utf-8" />
-    <title>Correo urgente · Fathom</title>
+    <title>Enjambre · Fathom</title>
     <meta
       name="description"
-      content="Reparte el correo entre islas mientras los piratas del aire intentan quitártelo. Juego arcade original para móvil y ordenador."
+      content="Rompe enjambres de cristal en el cinturón de asteroides antes de que cierren sus anillos. Juego arcade original para móvil y ordenador."
     />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" href="../../assets/images/icon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="style.css?v=8" />
+    <link rel="stylesheet" href="style.css?v=9" />
     <script type="module" src="game.js"></script>
   </head>
   <body>
@@ -17,7 +17,7 @@
       <header id="hud">
         <div><small>Puntos</small><span id="score">0</span></div>
         <div><small>Récord</small><span id="high-score">0</span></div>
-        <div><small>Ruta</small><span id="level">1</span></div>
+        <div><small>Ola</small><span id="level">1</span></div>
         <div><small>Vidas</small><span id="lives">3</span></div>
         <span class="hud-actions">
           <button id="sound-button" aria-label="Sonido" aria-pressed="true">
@@ -36,14 +36,14 @@
       <section id="stage">
         <div id="viewport"><canvas id="screen" aria-label="Pantalla de juego"></canvas></div>
         <div id="overlay">
-          <h1 id="overlay-title">Correo urgente</h1>
+          <h1 id="overlay-title">Enjambre</h1>
           <div id="bestiary"></div>
           <p id="overlay-text">
-            Arrastra para volar y disparar. Pasa por encima de los faros para entregar el correo: cada tres entregas,
-            mejor arma.
+            Arrastra para volar y disparar. Rompe un grupo entero antes de que cierre su anillo y tu próximo disparo
+            saltará de cristal en cristal.
           </p>
           <div class="overlay-actions">
-            <button id="start-button">Despegar</button><a href="../../index.html#airmail">Salir</a>
+            <button id="start-button">Entrar</button><a href="../../index.html#swarm">Salir</a>
           </div>
         </div>
       </section>

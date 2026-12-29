@@ -11,7 +11,13 @@ const wholeNumber = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 0, u
 // Aviation altitudes read better in metres, so kilometres start above them.
 const KILOMETRES_FROM = 20000;
 
+// Beyond the Moon the numbers get too long to read at a glance.
+const MILLIONS_FROM = 1e10;
+
 function formatAltitude(metres) {
+  if (metres >= MILLIONS_FROM) {
+    return `${wholeNumber.format(metres / 1e9)} M km`;
+  }
   if (metres >= KILOMETRES_FROM) {
     return `${wholeNumber.format(metres / 1000)} km`;
   }
@@ -19,7 +25,7 @@ function formatAltitude(metres) {
   return `${rounded < 0 ? '−' : ''}${wholeNumber.format(Math.abs(rounded))} m`;
 }
 
-/** Interpolates on a logarithmic scale: the stops span nine orders of magnitude. */
+/** Interpolates on a logarithmic scale: the stops span twelve orders of magnitude. */
 function interpolateAltitude(from, to, progress) {
   const compress = (metres) => Math.sign(metres) * Math.log10(Math.abs(metres) + 1);
   const value = compress(from) + (compress(to) - compress(from)) * progress;

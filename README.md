@@ -6,16 +6,16 @@ Eight original arcade games, placed by altitude: you start in deep space and fal
 
 > _Fathom_: a unit of depth. Also, to come to understand something.
 
-| Altitude     | Game               | Folder              |
-| ------------ | ------------------ | ------------------- |
-| 1,000,000 km | Remolcador estelar | `games/stellar-tug` |
-| 384,400 km   | Asedio lunar       | `games/moon-siege`  |
-| 400 km       | Última órbita      | `games/last-orbit`  |
-| 100 km       | Aurora             | `games/aurora`      |
-| 11,000 m     | Viento en contra   | `games/headwind`    |
-| 300 m        | Correo urgente     | `games/airmail`     |
-| 0 m          | Mar de fondo       | `games/groundswell` |
-| −10,900 m    | Abisal             | `games/abyssal`     |
+| Altitude       | Game               | Folder              |
+| -------------- | ------------------ | ------------------- |
+| 300 million km | Enjambre           | `games/swarm`       |
+| 78 million km  | Línea de fuego     | `games/firing-line` |
+| 1,000,000 km   | Remolcador estelar | `games/stellar-tug` |
+| 384,400 km     | Asedio lunar       | `games/moon-siege`  |
+| 400 km         | Última órbita      | `games/last-orbit`  |
+| 100 km         | Aurora             | `games/aurora`      |
+| 0 m            | Mar de fondo       | `games/groundswell` |
+| −10,900 m      | Abisal             | `games/abyssal`     |
 
 The interface is in Spanish; the code is in English.
 

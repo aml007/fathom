@@ -1,22 +1,22 @@
 @font-face {
-  font-family: 'Karla';
-  src: url('../../assets/fonts/karla-latin-wght-normal.woff2') format('woff2');
-  font-weight: 300 700;
+  font-family: 'Barlow';
+  src: url('../../assets/fonts/barlow-latin-500-normal.woff2') format('woff2');
+  font-weight: 500;
   font-display: swap;
 }
 @font-face {
-  font-family: 'Bowlby One';
-  src: url('../../assets/fonts/bowlby-one-latin-400-normal.woff2') format('woff2');
+  font-family: 'Black Ops One';
+  src: url('../../assets/fonts/black-ops-one-latin-400-normal.woff2') format('woff2');
   font-weight: 400;
   font-display: swap;
 }
 
 :root {
   color-scheme: light;
-  --case: #4f9be8;
-  --edge: #1f4f8f;
-  --ink: #0d2740;
-  --foam: #fff9ec;
+  --case: #d3483a;
+  --edge: #7d211b;
+  --ink: #14070b;
+  --foam: #fff4ea;
 }
 * {
   box-sizing: border-box;
@@ -35,7 +35,7 @@ body {
   background: var(--case);
   color: var(--ink);
   font:
-    500 17px/1.35 'Karla',
+    500 17px/1.35 'Barlow',
     'Trebuchet MS',
     sans-serif;
   overflow: hidden;
@@ -80,7 +80,7 @@ button:focus-visible {
 #hud div {
   line-height: 1.05;
   font:
-    400 19px/1.05 'Bowlby One',
+    400 19px/1.05 'Black Ops One',
     'Trebuchet MS',
     sans-serif;
   font-variant-numeric: tabular-nums;
@@ -88,7 +88,7 @@ button:focus-visible {
 #hud small {
   display: block;
   font:
-    500 14px/1.1 'Karla',
+    500 14px/1.1 'Barlow',
     'Trebuchet MS',
     sans-serif;
 }
@@ -128,7 +128,7 @@ button:focus-visible {
   border-radius: 18px;
   box-shadow:
     0 0 0 3px var(--edge),
-    inset 0 0 0 3px #0d2740;
+    inset 0 0 0 3px #4a1a1a;
   overflow: hidden;
 }
 #viewport {
@@ -157,7 +157,7 @@ button:focus-visible {
   display: none;
 }
 #overlay.is-dimmed {
-  background: #0b3550e0;
+  background: #1c0b10e0;
   border-radius: 11px;
   padding-bottom: 12px;
   justify-content: center;
@@ -166,11 +166,11 @@ button:focus-visible {
 #overlay h1 {
   margin: 0;
   font:
-    400 clamp(34px, 11.5vmin, 54px)/1 'Bowlby One',
+    400 clamp(34px, 11.5vmin, 54px)/1 'Black Ops One',
     'Trebuchet MS',
     sans-serif;
   color: var(--foam);
-  text-shadow: 0 4px 0 #d8402f;
+  text-shadow: 0 4px 0 #a32f24;
   text-wrap: balance;
 }
 #overlay.is-dimmed h1 {
@@ -204,7 +204,7 @@ button:focus-visible {
   background: var(--case);
   color: var(--ink);
   font:
-    400 19px/1 'Bowlby One',
+    400 19px/1 'Black Ops One',
     'Trebuchet MS',
     sans-serif;
   padding: 10px 32px;
@@ -245,7 +245,7 @@ button:focus-visible {
   grid-area: fire;
   background: var(--foam);
   font:
-    400 20px/1 'Bowlby One',
+    400 20px/1 'Black Ops One',
     'Trebuchet MS',
     sans-serif;
   box-shadow: 0 6px 0 var(--edge);
@@ -254,7 +254,7 @@ button:focus-visible {
 #move-pad .is-pressed,
 #fire-button.is-pressed {
   transform: translateY(5px);
-  box-shadow: 0 1px 0 #081a2c;
+  box-shadow: 0 1px 0 #4d120e;
 }
 @media (orientation: landscape) and (max-height: 540px) {
   #cabinet {
@@ -344,20 +344,4 @@ button:focus-visible {
   #fire-button {
     height: 68px;
   }
-}
-
-/* Airmail envelope border */
-#stage {
-  background: repeating-linear-gradient(
-    135deg,
-    #d8402f 0 14px,
-    #fff9ec 14px 28px,
-    #2457a6 28px 42px,
-    #fff9ec 42px 56px
-  );
-}
-#start-button {
-  background: #d8402f;
-  color: #fff9ec;
-  box-shadow: 0 5px 0 #8f2418;
 }

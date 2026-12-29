@@ -2,14 +2,14 @@
 <html lang="es">
   <head>
     <meta charset="utf-8" />
-    <title>Viento en contra · Fathom</title>
+    <title>Línea de fuego · Fathom</title>
     <meta
       name="description"
-      content="Vuela entre bandadas de cometas, globos y nubes de tormenta mientras el viento empuja. Juego arcade original para móvil y ordenador."
+      content="Atraviesa una flota de acorazados sobre Marte y desármalos torreta a torreta. Juego arcade original para móvil y ordenador."
     />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" href="../../assets/images/icon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="style.css?v=8" />
+    <link rel="stylesheet" href="style.css?v=9" />
     <script type="module" src="game.js"></script>
   </head>
   <body>
@@ -17,7 +17,7 @@
       <header id="hud">
         <div><small>Puntos</small><span id="score">0</span></div>
         <div><small>Récord</small><span id="high-score">0</span></div>
-        <div><small>Racha</small><span id="level">1</span></div>
+        <div><small>Frente</small><span id="level">1</span></div>
         <div><small>Vidas</small><span id="lives">3</span></div>
         <span class="hud-actions">
           <button id="sound-button" aria-label="Sonido" aria-pressed="true">
@@ -36,25 +36,19 @@
       <section id="stage">
         <div id="viewport"><canvas id="screen" aria-label="Pantalla de juego"></canvas></div>
         <div id="overlay">
-          <h1 id="overlay-title">Viento en contra</h1>
+          <h1 id="overlay-title">Línea de fuego</h1>
           <div id="bestiary"></div>
           <p id="overlay-text">
-            Arrastra para volar y disparar. El viento desvía los disparos: mira hacia dónde sopla. Derriba una bandada
-            entera antes de que forme y ganas un rayo.
+            Arrastra para volar y disparar. Destruye las tres torretas de un acorazado antes de que pase y mejorarás tu
+            arma.
           </p>
           <div class="overlay-actions">
-            <button id="start-button">Despegar</button><a href="../../index.html#headwind">Salir</a>
+            <button id="start-button">Atacar</button><a href="../../index.html#firing-line">Salir</a>
           </div>
         </div>
       </section>
 
-      <div id="move-pad">
-        <button id="move-left" aria-label="Izquierda">
-          <svg viewBox="0 0 24 24"><path d="M15 4L7 12l8 8" /></svg></button
-        ><button id="move-right" aria-label="Derecha">
-          <svg viewBox="0 0 24 24"><path d="M9 4l8 8-8 8" /></svg>
-        </button>
-      </div>
+      <div id="move-pad" role="application" aria-label="Mando de movimiento"><i></i></div>
       <button id="fire-button">Disparar</button>
     </main>
   </body>

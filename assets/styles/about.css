@@ -1,4 +1,4 @@
-@import url('site.css?v=8');
+@import url('site.css?v=9');
 
 /* Case studies reuse the scene of their game as a cover */
 .about {
@@ -9,9 +9,7 @@
   --floor: var(--lunar-night);
 }
 .about:has(.last-orbit),
-.about:has(.aurora),
-.about:has(.headwind),
-.about:has(.airmail) {
+.about:has(.aurora) {
   --floor: var(--stratosphere);
 }
 .about:has(.groundswell) {
