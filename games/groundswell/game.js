@@ -357,7 +357,7 @@ function blast(x, y, r, own, chain = 0) {
       }
     });
   }
-  // outside the hatch loop: only here is it safe to remove the boss
+  // the boss leaves once every hatch has been resolved
   if (boss && boss.h.every((q) => q.hp <= 0)) {
     const b = boss;
     boss = null;

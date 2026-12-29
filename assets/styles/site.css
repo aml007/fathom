@@ -332,7 +332,7 @@ a {
   --floor: var(--thermocline);
   --size: min(44vw, 92svh);
   --ink: linear-gradient(180deg, #fff8e2, #ffd98f);
-  --unit: #fff3d0;
+  --unit: #243a6b;
   background: linear-gradient(var(--stratosphere), #46508c 17%, #a8678a 30%, #ee8a6c 41%, #ffc37c 49%, #ffe3a8 54%);
 }
 .groundswell .sun {
@@ -593,6 +593,10 @@ a {
   .groundswell .altitude {
     left: 4vw;
     top: calc(46% - 0.44em);
+  }
+  .groundswell .altitude small {
+    bottom: calc(50% + 2.7em);
+    color: #fff3d0;
   }
   .groundswell .sun {
     right: 9vw;
