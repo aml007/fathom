@@ -2,7 +2,7 @@ import { TAU, clamp, pick, randomBetween } from '../../shared/math.js';
 import { createArcade } from '../../shared/arcade.js';
 import { ART, CELL, INK, box, dot, poly, shape } from './sprites.js';
 
-const ECHO_DELAY = 0.85;
+const GRAZE_DISTANCE = 24;
 const FLARE_CHARGE = 8;
 const SCROLL = 44;
 
@@ -13,7 +13,6 @@ const ENEMY_TYPES = {
 };
 
 let player = { x: 40, y: 160 };
-let trail = [];
 let weapon = 1;
 let charge = 0;
 let flare = 0;
@@ -86,7 +85,7 @@ function writeScript(level) {
 function startSector() {
   clock = 0;
   script = writeScript(arcade.level);
-  arcade.showBanner(`Sector ${arcade.level}`, arcade.level === 1 ? 'Tu eco también dispara' : '');
+  arcade.showBanner(`Sector ${arcade.level}`, arcade.level === 1 ? 'Roza las balas para brillar' : '');
 }
 
 function spawn({ kind, y, gap }) {
@@ -94,9 +93,9 @@ function spawn({ kind, y, gap }) {
   if (kind === 'truss') {
     trusses.push({ x: width + 20, gap: height * gap, opening: Math.max(84, height * 0.36) });
   } else if (kind === 'boss') {
-    const health = 40 + arcade.level * 8;
+    const health = 28 + arcade.level * 6;
     boss = { x: width + 60, y: height / 2, clock: 0, health, maxHealth: health, volley: 2.5, flash: 0 };
-    boss.panels = Array.from({ length: 4 }, () => ({ health: 7, flash: 0 }));
+    boss.panels = Array.from({ length: 4 }, () => ({ health: 5, flash: 0 }));
     arcade.showBanner('El Recolector', 'Rompe sus paneles o cuélate entre ellos');
     audio.tone(110, 82, 1, 'sawtooth', 0.05);
   } else {
@@ -107,7 +106,6 @@ function spawn({ kind, y, gap }) {
 
 function start() {
   player = { x: arcade.width * 0.2, y: arcade.height / 2 };
-  trail = [];
   weapon = 1;
   charge = flare = cooldown = nextSectorIn = 0;
   shots = [];
@@ -121,7 +119,6 @@ function start() {
 
 function respawn() {
   player = { x: arcade.width * 0.15, y: safeHeight() };
-  trail = [];
 }
 
 /** Looks for the closest gap, so that nobody comes back inside a truss. */
@@ -136,7 +133,7 @@ function move(dx, dy) {
 }
 
 function resize(scaleX, scaleY) {
-  for (const item of [player, ...enemies, ...shots, ...bullets, ...lenses, ...trusses, ...trail]) {
+  for (const item of [player, ...enemies, ...shots, ...bullets, ...lenses, ...trusses]) {
     item.x *= scaleX;
     item.y *= scaleY;
   }
@@ -152,26 +149,20 @@ function resize(scaleX, scaleY) {
 
 /* ---------- Combat ---------- */
 
-/** The echo is where the player was a moment ago. */
-function echoPosition() {
-  const past = trail.find(({ time }) => time >= arcade.time - ECHO_DELAY);
-  return trail.length && arcade.time - trail[0].time >= ECHO_DELAY * 0.9 ? past : null;
-}
-
 function shoot() {
   if (cooldown > 0) {
     return;
   }
   cooldown = 0.18;
-  const angles = [[0], [0, 0], [-0.13, 0, 0.13]][weapon - 1];
+  const angles = [
+    [0, 0],
+    [-0.13, 0, 0.13],
+    [-0.2, -0.1, 0, 0.1, 0.2],
+  ][weapon - 1];
   angles.forEach((angle, i) => {
-    const y = player.y + (weapon === 2 ? i * 8 - 4 : 0);
+    const y = player.y + (weapon === 1 ? i * 8 - 4 : 0);
     shots.push({ x: player.x + 16, y, angle });
   });
-  const echo = echoPosition();
-  if (echo) {
-    shots.push({ x: echo.x + 16, y: echo.y, angle: 0 });
-  }
   audio.tone(1200, 620, 0.07, 'sine', 0.045);
 }
 
@@ -303,8 +294,6 @@ function updatePlayer(dt) {
   }
   const [x, y] = arcade.direction();
   move(x * 125 * dt, y * 125 * dt);
-  trail.push({ x: player.x, y: player.y, time: arcade.time });
-  trail = trail.filter(({ time }) => time > arcade.time - ECHO_DELAY - 0.1);
   if (arcade.isFiring()) {
     shoot();
   }
@@ -379,20 +368,21 @@ function updateShots(dt) {
 }
 
 function updateBullets(dt) {
-  const echo = arcade.isAlive() ? echoPosition() : null;
   let isHit = false;
   bullets = bullets.filter((bullet) => {
     bullet.x += bullet.vx * dt;
     bullet.y += bullet.vy * dt;
-    if (echo && Math.hypot(bullet.x - echo.x, bullet.y - echo.y) < 13) {
-      charge++;
-      arcade.burst(bullet.x, bullet.y, '#7fe3bd', 4, 40);
-      audio.tone(700 + charge * 80, 900 + charge * 90, 0.09);
-      return false;
-    }
-    if (arcade.isVulnerable() && Math.hypot(bullet.x - player.x, bullet.y - player.y) < 7) {
+    const distance = Math.hypot(bullet.x - player.x, bullet.y - player.y);
+    if (arcade.isVulnerable() && distance < 7) {
       isHit = true;
       return false;
+    }
+    if (arcade.isVulnerable() && distance < GRAZE_DISTANCE && !bullet.isGrazed) {
+      bullet.isGrazed = true;
+      charge++;
+      arcade.addScore(10);
+      arcade.burst(bullet.x, bullet.y, '#7fe3bd', 4, 40);
+      audio.tone(700 + charge * 80, 900 + charge * 90, 0.09);
     }
     return bullet.x > -8 && bullet.x < arcade.width + 8 && bullet.y > -8 && bullet.y < arcade.height + 8;
   });
@@ -409,7 +399,7 @@ function updateLenses(dt) {
     if (arcade.isAlive() && Math.hypot(lens.x - player.x, lens.y - player.y) < 20) {
       weapon = Math.min(3, weapon + 1);
       arcade.addScore(50);
-      arcade.label(weapon === 3 ? 'Haz triple' : 'Haz doble', player.x, player.y - 20);
+      arcade.label(weapon === 3 ? 'Haz máximo' : 'Haz triple', player.x, player.y - 20);
       audio.tone(520, 1400, 0.3);
       return false;
     }
@@ -557,29 +547,17 @@ function drawBoss() {
 }
 
 function drawPlayer() {
-  const { ctx, time } = arcade;
-  if (!arcade.isPlayerVisible()) {
-    return;
+  if (arcade.isPlayerVisible()) {
+    arcade.sprite('glider', player.x, player.y, { frame: arcade.time * 14 });
   }
-  const echo = arcade.mode === 'play' || arcade.mode === 'pause' ? echoPosition() : null;
-  if (echo) {
-    shape(
-      ctx,
-      null,
-      (pen) => trail.forEach(({ x, y }, i) => pen[i ? 'lineTo' : 'moveTo'](x - 10, y)),
-      1.2,
-      '#7fe3bd55',
-    );
-    arcade.sprite('echo', echo.x, echo.y);
-    shape(
-      ctx,
-      null,
-      (pen) => pen.arc(echo.x, echo.y, 16, -Math.PI / 2, -Math.PI / 2 + (TAU * charge) / FLARE_CHARGE),
-      2,
-      '#eafff6',
-    );
+}
+
+/** One light per grazed bullet; a full row releases the flare. */
+function drawCharge() {
+  const { ctx, height } = arcade;
+  for (let i = 0; i < FLARE_CHARGE; i++) {
+    shape(ctx, i < charge ? '#7fe3bd' : '#ffffff2e', box(10 + i * 11, height - 14, 8, 5, 2), 1);
   }
-  arcade.sprite('glider', player.x, player.y, { frame: time * 14 });
 }
 
 function draw() {
@@ -600,6 +578,7 @@ function draw() {
   shots.forEach(({ x, y, angle }) => arcade.sprite('beam', x, y, { angle }));
   drawPlayer();
   bullets.forEach(({ x, y }) => arcade.sprite('bullet', x, y));
+  drawCharge();
   if (flare > 0) {
     ctx.globalAlpha = flare;
     dot(ctx, player.x, player.y, (0.5 - flare) * 700, '#7fe3bd55', 3, '#eafff6');

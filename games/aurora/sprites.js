@@ -24,14 +24,11 @@ function glider(ctx, hull, shade, glass, glow) {
   shape(ctx, glow, box(-16, -2.5, 4, 5, 1.5));
 }
 
-// Colour code: mint = player and echo, magenta = enemy fire, amber = weak spots.
+// Colour code: mint = player, magenta = enemy fire, amber = weak spots.
 export const ART = {
   glider(ctx, frame) {
     shape(ctx, frame ? '#eafff6' : '#7fe3bd', poly(-15, -2, frame ? -22 : -19, 0, -15, 2));
     glider(ctx, '#f4fbff', '#a9bfd6', '#2b4a8c', '#7fe3bd');
-  },
-  echo(ctx) {
-    glider(ctx, '#7fe3bd66', '#7fe3bd44', '#eafff688', '#eafff6aa');
   },
   shard(ctx, frame) {
     const turn = frame ? 1 : 0;
