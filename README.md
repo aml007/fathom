@@ -51,6 +51,8 @@ JavaScript modules need a server, so opening `index.html` directly from disk wil
 
 The site is static and uses relative paths only. On GitHub: **Settings → Pages → Deploy from a branch → `main` / root**.
 
+Browsers cache styles and scripts. When one changes, raise the `?v=` number in the HTML pages and in `about.css` so that visitors get the new version straight away.
+
 ## Credits
 
 Idea, direction and testing by Alberto M.L. Code written with Claude, by Anthropic.
