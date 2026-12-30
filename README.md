@@ -28,14 +28,15 @@ Plain HTML, CSS and JavaScript modules. No framework, no build step, no cookies,
 ```
 index.html            Home page
 assets/               Styles, home script, illustrated scenes, images and self-hosted fonts
-shared/               Audio, controls, canvas, routes, high scores, boss fights and the engine of the scrolling games
+shared/               Audio, music, touch strip, full screen, sessions, boss fights, routes, records and the scrolling engine
 games/<game>/
   index.html          Game page
   about.html          Case study
   game.js             Rules, state, rendering and game loop
   bosses.js           Boss fights
+  song.js             Two-voice tune
   sprites.js          Drawings
-tests/                Browser smoke tests
+tests/                Browser tests, with keyboard and touch
 ```
 
 ## Development

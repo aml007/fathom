@@ -1,120 +1,103 @@
+import { bindFullscreen } from './fullscreen.js';
+
 const byId = (id) => document.getElementById(id);
 const RELEASE_EVENTS = ['pointerup', 'pointercancel', 'pointerleave'];
+const DRAG_GAIN = 1.25;
+const TAP_TRAVEL = 8;
+const TAP_TIME = 260;
 
-function capture(element, pointerId) {
+function buzz() {
   try {
-    element.setPointerCapture(pointerId);
+    navigator.vibrate?.(8);
   } catch {
-    // The pointer may already be gone.
+    // Not available on every device.
   }
 }
 
-/** Both arrows act as a single pad, so a thumb can slide between them. */
-function bindMovePad({ held, isPlaying, audio }) {
-  const pad = byId('move-pad');
-  const left = byId('move-left');
-  const right = byId('move-right');
-  let activePointer = null;
+/**
+ * Relative dragging, on the screen itself and on the strip under it, so the
+ * hand never has to cover the game. `isActive` tells whether a finger is down:
+ * most games fire while it is.
+ *
+ * getWidth   width of the field in game units
+ * onMove     receives the travel in game units
+ * onTap      optional: a short touch without travel
+ * onSecond   optional: another finger lands while dragging
+ */
+export function bindDrag({ audio, isPlaying, getWidth, onMove, onTap, onSecond }) {
+  const canvas = byId('screen');
+  const strip = byId('strip');
+  let finger = null;
 
-  function steer(direction) {
-    held.left = Number(direction < 0);
-    held.right = Number(direction > 0);
-    left.classList.toggle('is-pressed', direction < 0);
-    right.classList.toggle('is-pressed', direction > 0);
+  function mark(event) {
+    const { left, top } = strip.getBoundingClientRect();
+    strip.style.setProperty('--x', `${event.clientX - left}px`);
+    strip.style.setProperty('--y', `${event.clientY - top}px`);
   }
 
-  function follow(event) {
-    const { left: start, width } = pad.getBoundingClientRect();
-    steer(event.clientX > start + width / 2 ? 1 : -1);
+  function lift() {
+    finger = null;
+    strip.classList.remove('is-touched');
   }
 
-  function release(event) {
-    if (event.pointerId === activePointer) {
-      activePointer = null;
-      steer(0);
-    }
-  }
-
-  pad.addEventListener('pointerdown', (event) => {
-    event.preventDefault();
-    audio.wake();
-    if (isPlaying()) {
-      activePointer = event.pointerId;
-      capture(pad, activePointer);
-      follow(event);
-    }
-  });
-  pad.addEventListener('pointermove', (event) => {
-    if (event.pointerId === activePointer && isPlaying()) {
-      follow(event);
-    }
-  });
-  pad.addEventListener('pointerup', release);
-  pad.addEventListener('pointercancel', release);
-}
-
-/** Analogue stick for games that move in every direction. Writes held.x and held.y, from -1 to 1. */
-function bindStick({ held, isPlaying, audio }) {
-  const pad = byId('move-pad');
-  const knob = pad.querySelector('i');
-  let activePointer = null;
-
-  function tilt(x, y) {
-    held.x = x;
-    held.y = y;
-    knob.style.translate = `${x * 60}% ${y * 60}%`;
-  }
-
-  function follow(event) {
-    const { left, top, width, height } = pad.getBoundingClientRect();
-    const reach = Math.min(width, height) * 0.36;
-    const x = (event.clientX - left - width / 2) / reach;
-    const y = (event.clientY - top - height / 2) / reach;
-    const length = Math.max(1, Math.hypot(x, y));
-    tilt(x / length, y / length);
-  }
-
-  function release(event) {
-    if (event.pointerId === activePointer) {
-      activePointer = null;
-      tilt(0, 0);
-    }
-  }
-
-  pad.addEventListener('pointerdown', (event) => {
-    event.preventDefault();
-    audio.wake();
-    if (isPlaying()) {
-      activePointer = event.pointerId;
-      capture(pad, activePointer);
-      follow(event);
-    }
-  });
-  pad.addEventListener('pointermove', (event) => {
-    if (event.pointerId === activePointer && isPlaying()) {
-      follow(event);
-    }
-  });
-  pad.addEventListener('pointerup', release);
-  pad.addEventListener('pointercancel', release);
-}
-
-function bindFireButton({ held, isPlaying, audio }) {
-  const button = byId('fire-button');
-  button.addEventListener('pointerdown', (event) => {
-    event.preventDefault();
-    audio.wake();
-    if (isPlaying()) {
-      held.fire = 1;
-      button.classList.add('is-pressed');
-    }
-  });
-  for (const type of RELEASE_EVENTS) {
-    button.addEventListener(type, () => {
-      held.fire = 0;
-      button.classList.remove('is-pressed');
+  for (const surface of [canvas, strip]) {
+    surface.addEventListener('pointerdown', (event) => {
+      event.preventDefault();
+      audio.wake();
+      if (!isPlaying()) {
+        return;
+      }
+      if (finger) {
+        onSecond?.();
+        return;
+      }
+      const { pointerId: id, clientX: x, clientY: y } = event;
+      finger = { id, x, y, travel: 0, start: performance.now() };
+      try {
+        surface.setPointerCapture(id);
+      } catch {
+        // The pointer may already be gone.
+      }
+      if (surface === strip) {
+        strip.classList.add('is-touched');
+        mark(event);
+        buzz();
+      }
     });
+    surface.addEventListener('pointermove', (event) => {
+      if (finger?.id !== event.pointerId) {
+        return;
+      }
+      const [dx, dy] = [event.clientX - finger.x, event.clientY - finger.y];
+      const unit = (getWidth() / canvas.clientWidth) * DRAG_GAIN;
+      finger.travel += Math.abs(dx) + Math.abs(dy);
+      finger.x = event.clientX;
+      finger.y = event.clientY;
+      if (surface === strip) {
+        mark(event);
+      }
+      onMove(dx * unit, dy * unit);
+    });
+    for (const type of ['pointerup', 'pointercancel']) {
+      surface.addEventListener(type, (event) => {
+        if (finger?.id !== event.pointerId) {
+          return;
+        }
+        const isTap = finger.travel < TAP_TRAVEL && performance.now() - finger.start < TAP_TIME;
+        lift();
+        if (type === 'pointerup' && isTap) {
+          onTap?.();
+        }
+      });
+    }
   }
+
+  return {
+    get isActive() {
+      return finger !== null;
+    },
+    reset: lift,
+  };
 }
 
 /** Optional extra button that triggers once per press. */
@@ -131,22 +114,27 @@ export function bindActionButton(id, audio, action) {
   }
 }
 
-function bindKeyboard({ held, isPlaying, audio, onTogglePause, fireKeys, actions, hasStick }) {
+function bindKeyboard({ held, isPlaying, audio, fireKeys, actions, menu, hasVertical }) {
   const bindings = {
     ArrowLeft: 'left',
     a: 'left',
     ArrowRight: 'right',
     d: 'right',
     ' ': 'fire',
-    ...(hasStick && { ArrowUp: 'up', w: 'up', ArrowDown: 'down', s: 'down' }),
+    ...(hasVertical && { ArrowUp: 'up', w: 'up', ArrowDown: 'down', s: 'down' }),
     ...Object.fromEntries(fireKeys.map((key) => [key, 'fire'])),
   };
   const normalise = (key) => (key.length === 1 ? key.toLowerCase() : key);
 
   addEventListener('keydown', (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey) {
+      return;
+    }
     const key = normalise(event.key);
-    if (key === 'p' || key === 'Escape') {
-      onTogglePause();
+    if (menu[key]) {
+      if (!event.repeat) {
+        menu[key]();
+      }
       return;
     }
     if (!isPlaying() || !(bindings[key] || actions[key])) {
@@ -168,52 +156,56 @@ function bindKeyboard({ held, isPlaying, audio, onTogglePause, fireKeys, actions
   });
 }
 
-function bindMenu({ audio, onStart, onTogglePause }) {
-  const start = byId('start-button');
-  const pause = byId('pause-button');
+/** Blurs the button afterwards, which keeps the space bar from pressing it again mid-game. */
+function bindButton(id, action) {
+  const button = byId(id);
+  button.addEventListener('click', () => {
+    button.blur();
+    action();
+  });
+}
+
+export function bindControls({ fireKeys = ['ArrowUp'], actions = {}, ...options }) {
+  const { audio, isPlaying, onStart, onRestart, onTogglePause, onAway } = options;
   const sound = byId('sound-button');
-  // Blurring keeps the space bar from pressing the button again mid-game.
-  start.addEventListener('click', () => {
-    audio.wake();
-    start.blur();
-    onStart();
-  });
-  pause.addEventListener('click', () => {
-    pause.blur();
-    onTogglePause();
-  });
-  sound.addEventListener('click', () => {
+
+  function toggleSound() {
     sound.setAttribute('aria-pressed', String(audio.toggle()));
-    sound.blur();
     audio.wake();
     audio.tone(600, 900, 0.1);
-  });
-}
-
-export function bindControls({ fireKeys = ['ArrowUp'], actions = {}, onAway, ...options }) {
-  if (options.hasStick) {
-    bindStick(options);
-  } else {
-    bindMovePad(options);
   }
-  bindFireButton(options);
-  bindKeyboard({ ...options, fireKeys, actions });
-  bindMenu(options);
 
-  document.addEventListener('touchmove', (event) => event.preventDefault(), { passive: false });
-  document.addEventListener('contextmenu', (event) => event.preventDefault());
+  function start(action) {
+    audio.wake();
+    action();
+  }
+
+  const menu = {
+    p: onTogglePause,
+    Escape: onTogglePause,
+    m: toggleSound,
+    r: () => !isPlaying() && !byId('restart-button').hidden && start(onRestart),
+  };
+  bindKeyboard({ ...options, fireKeys, actions, menu });
+  bindButton('start-button', () => start(onStart));
+  bindButton('restart-button', () => start(onRestart));
+  bindButton('pause-button', onTogglePause);
+  bindButton('sound-button', toggleSound);
+  bindFullscreen(byId('full-button'), onAway);
+  sound.setAttribute('aria-pressed', String(audio.isOn()));
+
+  const cabinet = byId('cabinet');
+  cabinet.addEventListener('touchmove', (event) => event.preventDefault(), { passive: false });
+  cabinet.addEventListener('contextmenu', (event) => event.preventDefault());
   document.addEventListener('visibilitychange', () => document.hidden && onAway());
   addEventListener('blur', onAway);
+  addEventListener('pagehide', onAway);
 }
 
-/** Clears every visual pressed state, for example when the game pauses. */
+/** Clears every key and pressed state, for example when the game pauses. */
 export function releaseAll(held) {
   for (const key of Object.keys(held)) {
     held[key] = 0;
-  }
-  const knob = document.querySelector('#move-pad > i');
-  if (knob) {
-    knob.style.translate = '0 0';
   }
   document.querySelectorAll('.is-pressed').forEach((element) => element.classList.remove('is-pressed'));
 }

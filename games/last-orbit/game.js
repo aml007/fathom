@@ -1,10 +1,12 @@
 import { TAU, clamp, randomBetween } from '../../shared/math.js';
 import { createAudio, vibrate } from '../../shared/audio.js';
-import { bindActionButton, bindControls, releaseAll } from '../../shared/controls.js';
+import { bindActionButton, bindControls, bindDrag, releaseAll } from '../../shared/controls.js';
+import { createSession } from '../../shared/session.js';
 import { loadHighScore, saveHighScore } from '../../shared/high-score.js';
 import { createBossFight } from '../../shared/boss-fight.js';
 import { ART, SIZE, shape, dot } from './sprites.js';
 import { BOSSES } from './bosses.js';
+import { SONG } from './song.js';
 
 const byId = (i) => document.getElementById(i),
   canvas = byId('screen'),
@@ -73,7 +75,7 @@ const audio = createAudio({
   noiseCutoff: 1400,
 });
 
-const { wake: wakeAudio, tone: tone, noise: noise } = audio;
+const { tone: tone, noise: noise } = audio;
 
 // State
 const SHIELD_SECONDS = 1.8,
@@ -248,9 +250,9 @@ function startWave() {
   }
 }
 
-function startGame() {
+function startGame(from = 1) {
   score = 0;
-  level = 1;
+  level = from;
   lives = 3;
   nextLife = 4000;
   playerX = width / 2;
@@ -274,9 +276,9 @@ function setMode(m) {
   mode = m;
   updateHud();
   releaseAll(held);
-  drag = null;
+  drag.reset();
+  session.setMode(m, level);
   const T = {
-    title: [byId('overlay-title').textContent, byId('overlay-text').textContent, byId('start-button').textContent],
     pause: ['Pausa', 'El enemigo mantiene la posición.', 'Seguir'],
     over: [
       'Nave destruida',
@@ -286,7 +288,7 @@ function setMode(m) {
       'Otra vez',
     ],
   }[m];
-  byId('overlay').hidden = !T;
+  byId('overlay').hidden = m === 'play';
   byId('overlay').className = m === 'title' ? '' : 'is-dimmed';
   if (T) {
     byId('overlay-title').textContent = T[0];
@@ -492,7 +494,7 @@ function update(dt) {
     }
   } else {
     playerX = clamp(playerX + (held.right - held.left) * (shieldTimer > 0 ? 70 : 125) * dt, 12, width - 12);
-    if ((held.fire || drag) && intermissionTimer <= 0) {
+    if ((held.fire || drag.isActive) && intermissionTimer <= 0) {
       shoot();
     }
   }
@@ -635,6 +637,7 @@ function update(dt) {
     }
   }
   fight.update(dt);
+  session.setTense(Boolean(fight.boss));
   shots = shots.filter((s) => {
     for (let k = 0; k < 2; k++) {
       s.y -= 145 * dt;
@@ -850,10 +853,12 @@ let lastFrame = 0;
 function frame(t) {
   const dt = Math.min(0.033, (t - lastFrame) / 1000 || 0);
   lastFrame = t;
-  if (mode !== 'pause') {
+  if (mode !== 'pause' && !session.isHolding(dt)) {
     update(dt);
   }
   draw();
+  ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+  session.draw(ctx, width, height);
   requestAnimationFrame(frame);
 }
 
@@ -907,42 +912,19 @@ function resize() {
 }
 
 // Input
-let drag = null;
+const session = createSession({ audio, song: SONG, font: DISPLAY_FONT });
 
-canvas.addEventListener('pointerdown', (v) => {
-  v.preventDefault();
-  wakeAudio();
-  if (mode !== 'play') {
-    return;
-  }
-  if (drag) {
-    shield();
-    return;
-  }
-  drag = {
-    id: v.pointerId,
-    x: v.clientX,
-  };
-  canvas.setPointerCapture(v.pointerId);
-});
-
-canvas.addEventListener('pointermove', (v) => {
-  if (!drag || v.pointerId !== drag.id) {
-    return;
-  }
-  if (respawnTimer <= 0) {
-    playerX = clamp(playerX + (((v.clientX - drag.x) * width) / canvas.clientWidth) * 1.25, 12, width - 12);
-  }
-  drag.x = v.clientX;
-});
-
-for (const n of ['pointerup', 'pointercancel']) {
-  canvas.addEventListener(n, (v) => {
-    if (drag && v.pointerId === drag.id) {
-      drag = null;
+const drag = bindDrag({
+  audio,
+  isPlaying: () => mode === 'play',
+  getWidth: () => width,
+  onMove: (dx) => {
+    if (respawnTimer <= 0) {
+      playerX = clamp(playerX + dx, 12, width - 12);
     }
-  });
-}
+  },
+  onSecond: () => shield(),
+});
 
 function togglePause() {
   if (mode === 'play') {
@@ -970,6 +952,7 @@ bindControls({
       startGame();
     }
   },
+  onRestart: () => startGame(mode === 'over' ? level : 1),
   onAway: () => {
     if (mode === 'play') {
       setMode('pause');

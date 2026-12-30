@@ -7,18 +7,49 @@
       name="description"
       content="Protege un planeta helado de cazas, sondas y cristales vivos. Juego arcade original para móvil y ordenador."
     />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="author" content="Alberto M.L." />
+    <meta property="og:title" content="Última órbita · Fathom" />
+    <meta
+      property="og:description"
+      content="Protege un planeta helado de cazas, sondas y cristales vivos. Juego arcade original para móvil y ordenador."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://aml007.github.io/fathom/games/last-orbit/" />
+    <meta property="og:image" content="https://aml007.github.io/fathom/assets/images/social.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#dfe3e6" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Fathom" />
+    <link rel="manifest" href="../../manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="../../assets/images/icon-192.png" />
     <link rel="icon" href="../../assets/images/icon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="style.css?v=10" />
-    <script type="module" src="game.js"></script>
+    <link rel="stylesheet" href="../../assets/styles/play.css?v=11" />
+    <link rel="stylesheet" href="style.css?v=11" />
+    <script type="module" src="game.js?v=11"></script>
   </head>
   <body>
+    <section class="side" aria-labelledby="how-title">
+      <h2 id="how-title">Cómo se juega</h2>
+      <ul>
+        <li><kbd>←</kbd> <kbd>→</kbd> para moverte, <kbd>Espacio</kbd> para disparar.</li>
+        <li><kbd>↓</kbd> levanta el escudo un momento; luego se recarga.</li>
+        <li>El cristal se parte en trozos más pequeños.</li>
+        <li>El lancero quema toda su columna tras un aviso.</li>
+        <li>El embestidor se detiene justo antes de caer.</li>
+        <li>Cada tres sectores llega un jefe.</li>
+        <li><kbd>P</kbd> pausa, <kbd>M</kbd> sonido, <kbd>R</kbd> empezar de nuevo.</li>
+      </ul>
+    </section>
     <main id="cabinet">
       <header id="hud">
-        <div><small>Puntos</small><span id="score">0</span></div>
-        <div><small>Récord</small><span id="high-score">0</span></div>
-        <div><small>Sector</small><span id="level">1</span></div>
-        <div><small>Vidas</small><span id="lives">3</span></div>
+        <div id="figures">
+          <div><small>Puntos</small><span id="score">0</span></div>
+          <div><small>Récord</small><span id="high-score">0</span></div>
+          <div><small>Sector</small><span id="level">1</span></div>
+          <div><small>Vidas</small><span id="lives">3</span></div>
+        </div>
         <span class="hud-actions">
           <button id="sound-button" aria-label="Sonido" aria-pressed="true">
             <svg viewBox="0 0 20 20">
@@ -27,8 +58,14 @@
               <path class="icon-off" d="M13.500 8l4 4M17.500 8l-4 4" />
             </svg>
           </button>
-          <button id="pause-button" aria-label="Pausa">
-            <svg viewBox="0 0 20 20"><path d="M7 5v10M13 5v10" stroke-width="3" /></svg>
+          <button id="pause-button" aria-label="Pausa" aria-pressed="false">
+            <svg viewBox="0 0 20 20">
+              <path class="icon-pause" d="M7 5v10M13 5v10" stroke-width="3" />
+              <path class="icon-resume" d="M7 5v10l8-5z" />
+            </svg>
+          </button>
+          <button id="full-button" aria-label="Pantalla completa" hidden>
+            <svg viewBox="0 0 20 20"><path d="M7 3H3v4M13 3h4v4M7 17H3v-4M13 17h4v-4" /></svg>
           </button>
         </span>
       </header>
@@ -39,26 +76,39 @@
           <h1 id="overlay-title">Última órbita</h1>
           <div id="bestiary"></div>
           <p id="overlay-text">
-            Arrastra el dedo para moverte y disparar, o usa los mandos. El escudo para los disparos. Cada tres sectores
-            espera un jefe.
+            <span class="hint-touch">Desliza el dedo por la zona de las flechas: la nave dispara sola.</span
+            ><span class="hint-keys">Muévete con las flechas y dispara con Espacio.</span> El escudo para los disparos.
+            Cada tres sectores espera un jefe.
           </p>
           <div class="overlay-actions">
-            <button id="start-button">Despegar</button><a href="../../index.html#last-orbit">Salir</a>
+            <button id="start-button">Despegar</button><button id="restart-button" hidden>Empezar de nuevo</button
+            ><a href="../../index.html#last-orbit">Salir</a>
           </div>
         </div>
       </section>
-
-      <div id="move-pad">
-        <button id="move-left" aria-label="Izquierda">
-          <svg viewBox="0 0 24 24"><path d="M15 4L7 12l8 8" /></svg></button
-        ><button id="move-right" aria-label="Derecha">
-          <svg viewBox="0 0 24 24"><path d="M9 4l8 8-8 8" /></svg>
+      <div id="touch">
+        <div id="strip" aria-hidden="true">
+          <span>Desliza para moverte y disparar</span><i class="to-left"></i><i class="to-right"></i>
+        </div>
+        <button id="shield-button">
+          <svg viewBox="0 0 24 24"><path d="M12 2.500l8 3v6c0 5-3.500 8.500-8 10-4.500-1.500-8-5-8-10v-6z" /></svg
+          >Escudo
         </button>
       </div>
-      <button id="shield-button">
-        <svg viewBox="0 0 24 24"><path d="M12 2.500l8 3v6c0 5-3.500 8.500-8 10-4.500-1.500-8-5-8-10v-6z" /></svg>Escudo
-      </button>
-      <button id="fire-button">Fuego</button>
     </main>
+    <section class="side" aria-labelledby="more-title">
+      <h2 id="more-title">Otras alturas</h2>
+      <nav aria-label="Otros juegos">
+        <ul>
+          <li><a href="../swarm/index.html">Enjambre</a></li>
+          <li><a href="../firing-line/index.html">Línea de fuego</a></li>
+          <li><a href="../stellar-tug/index.html">Remolcador estelar</a></li>
+          <li><a href="../moon-siege/index.html">Asedio lunar</a></li>
+          <li><a href="../aurora/index.html">Aurora</a></li>
+          <li><a href="../groundswell/index.html">Mar de fondo</a></li>
+          <li><a href="../abyssal/index.html">Abisal</a></li>
+        </ul>
+      </nav>
+    </section>
   </body>
 </html>

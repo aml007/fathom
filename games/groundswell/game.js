@@ -1,9 +1,11 @@
 import { TAU, clamp, pick, randomBetween } from '../../shared/math.js';
 import { createAudio, vibrate } from '../../shared/audio.js';
-import { bindControls, releaseAll } from '../../shared/controls.js';
+import { bindControls, bindDrag, releaseAll } from '../../shared/controls.js';
+import { createSession } from '../../shared/session.js';
 import { loadHighScore, saveHighScore } from '../../shared/high-score.js';
 import { createBossFight } from '../../shared/boss-fight.js';
 import { BOSSES } from './bosses.js';
+import { SONG } from './song.js';
 import { ART, INK, shape, dot, poly, box, prop } from './sprites.js';
 
 const byId = (i) => document.getElementById(i),
@@ -70,7 +72,7 @@ for (const [n, t] of [
 
 const audio = createAudio();
 
-const { wake: wakeAudio, tone: tone, noise: noise } = audio;
+const { tone: tone, noise: noise } = audio;
 
 // State
 let mode = 'title',
@@ -249,9 +251,9 @@ function startWave() {
   }
 }
 
-function startGame() {
+function startGame(from = 1) {
   score = 0;
-  level = 1;
+  level = from;
   lives = 3;
   nextLife = 4000;
   playerX = previousX = width / 2;
@@ -274,9 +276,9 @@ function setMode(m) {
   mode = m;
   updateHud();
   releaseAll(held);
-  drag = null;
+  drag.reset();
+  session.setMode(m, level);
   const T = {
-    title: [byId('overlay-title').textContent, byId('overlay-text').textContent, byId('start-button').textContent],
     pause: ['Pausa', 'El mar puede esperar.', 'Seguir'],
     over: [
       'Barco hundido',
@@ -286,7 +288,7 @@ function setMode(m) {
       'Otra vez',
     ],
   }[m];
-  byId('overlay').hidden = !T;
+  byId('overlay').hidden = m === 'play';
   byId('overlay').className = m === 'title' ? '' : 'is-dimmed';
   if (T) {
     byId('overlay-title').textContent = T[0];
@@ -574,6 +576,7 @@ function update(dt) {
     }
   }
   fight.update(dt);
+  session.setTense(Boolean(boss || fight.boss));
   for (const e of submarines) {
     const q = ENEMY_TYPES[e.k];
     e.f -= dt;
@@ -992,10 +995,12 @@ function frame(t) {
   const dt = Math.min(0.033, (t - lastFrame) / 1000 || 0);
   lastFrame = t;
   requestAnimationFrame(frame);
-  if (mode !== 'pause') {
+  if (mode !== 'pause' && !session.isHolding(dt)) {
     update(dt);
   }
   draw();
+  ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+  session.draw(ctx, width, height);
 }
 
 function resize() {
@@ -1038,54 +1043,19 @@ function resize() {
 }
 
 // Input
-let drag = null;
+const session = createSession({ audio, song: SONG, font: DISPLAY_FONT });
 
-// Dragging moves the boat; a short tap (or a second finger) drops a charge.
-canvas.addEventListener('pointerdown', (v) => {
-  v.preventDefault();
-  wakeAudio();
-  if (mode !== 'play') {
-    return;
-  }
-  if (drag) {
-    dropCharge();
-    return;
-  }
-  drag = {
-    id: v.pointerId,
-    x: v.clientX,
-    t: performance.now(),
-    d: 0,
-  };
-  canvas.setPointerCapture(v.pointerId);
-});
-
-canvas.addEventListener('pointermove', (v) => {
-  if (!drag || v.pointerId !== drag.id) {
-    return;
-  }
-  const d = v.clientX - drag.x;
-  drag.d += Math.abs(d);
-  if (respawnTimer <= 0) {
-    playerX = clamp(playerX + ((d * width) / canvas.clientWidth) * 1.25, 24, width - 24);
-  }
-  drag.x = v.clientX;
-});
-
-canvas.addEventListener('pointerup', (v) => {
-  if (!drag || v.pointerId !== drag.id) {
-    return;
-  }
-  if (drag.d < 8 && performance.now() - drag.t < 260) {
-    dropCharge();
-  }
-  drag = null;
-});
-
-canvas.addEventListener('pointercancel', (v) => {
-  if (drag && v.pointerId === drag.id) {
-    drag = null;
-  }
+const drag = bindDrag({
+  audio,
+  isPlaying: () => mode === 'play',
+  getWidth: () => width,
+  onMove: (dx) => {
+    if (respawnTimer <= 0) {
+      playerX = clamp(playerX + dx, 24, width - 24);
+    }
+  },
+  onTap: () => dropCharge(),
+  onSecond: () => dropCharge(),
 });
 
 function togglePause() {
@@ -1109,6 +1079,7 @@ bindControls({
       startGame();
     }
   },
+  onRestart: () => startGame(mode === 'over' ? level : 1),
   onAway: () => {
     if (mode === 'play') {
       setMode('pause');

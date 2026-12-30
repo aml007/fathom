@@ -1,7 +1,8 @@
 import { TAU, clamp, randomBetween } from './math.js';
 import { createAudio, vibrate } from './audio.js';
 import { createBossFight } from './boss-fight.js';
-import { bindControls, releaseAll } from './controls.js';
+import { bindControls, bindDrag, releaseAll } from './controls.js';
+import { createSession } from './session.js';
 import { loadHighScore, saveHighScore } from './high-score.js';
 
 const byId = (id) => document.getElementById(id);
@@ -13,12 +14,12 @@ const LANDSCAPE_HEIGHT = 215;
  * overlay, lives, effects, input and main loop. Each game supplies its hooks:
  * start, update, draw, paintBackdrop, move and, optionally, turn.
  */
-export function createArcade({ name, art, cell, ink, font, sound, bestiary, texts, extraLife, hooks }) {
+export function createArcade({ name, art, cell, ink, font, sound, bestiary, texts, extraLife, song, hooks }) {
   const canvas = byId('screen');
   const ctx = canvas.getContext('2d');
   const audio = createAudio(sound);
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const titleScreen = ['overlay-title', 'overlay-text', 'start-button'].map((id) => byId(id).textContent);
+  const session = createSession({ audio, song, font });
 
   const arcade = {
     ctx,
@@ -34,7 +35,7 @@ export function createArcade({ name, art, cell, ink, font, sound, bestiary, text
     lives: 3,
     respawnIn: 0,
     invulnerableFor: 0,
-    held: { left: 0, right: 0, up: 0, down: 0, x: 0, y: 0, fire: 0 },
+    held: { left: 0, right: 0, up: 0, down: 0, fire: 0 },
   };
 
   let highScore = loadHighScore(name);
@@ -46,16 +47,15 @@ export function createArcade({ name, art, cell, ink, font, sound, bestiary, text
   let labels = [];
   let banner = null;
   let shakeFor = 0;
-  let drag = null;
   let isReady = false;
 
   arcade.isAlive = () => arcade.respawnIn <= 0;
   arcade.isVulnerable = () => arcade.isAlive() && arcade.invulnerableFor <= 0;
-  arcade.isFiring = () => Boolean(arcade.held.fire || drag);
+  arcade.isFiring = () => Boolean(arcade.held.fire || drag.isActive);
   arcade.direction = () => {
     const { held } = arcade;
-    const x = clamp(held.right - held.left + held.x, -1, 1);
-    const y = clamp(held.down - held.up + held.y, -1, 1);
+    const x = held.right - held.left;
+    const y = held.down - held.up;
     const length = Math.max(1, Math.hypot(x, y));
     return [x / length, y / length];
   };
@@ -70,9 +70,6 @@ export function createArcade({ name, art, cell, ink, font, sound, bestiary, text
   }
 
   function overlayFor(mode) {
-    if (mode === 'title') {
-      return titleScreen;
-    }
     if (mode === 'pause') {
       return ['Pausa', texts.pause, 'Seguir'];
     }
@@ -90,9 +87,10 @@ export function createArcade({ name, art, cell, ink, font, sound, bestiary, text
     arcade.mode = mode;
     updateHud();
     releaseAll(arcade.held);
-    drag = null;
+    drag.reset();
+    session.setMode(mode, arcade.level);
     const content = overlayFor(mode);
-    byId('overlay').hidden = !content;
+    byId('overlay').hidden = mode === 'play';
     byId('overlay').className = mode === 'title' ? '' : 'is-dimmed';
     if (content) {
       [byId('overlay-title').textContent, byId('overlay-text').textContent, byId('start-button').textContent] = content;
@@ -301,7 +299,7 @@ export function createArcade({ name, art, cell, ink, font, sound, bestiary, text
   function frame(now) {
     const dt = Math.min(0.033, (now - (frame.last ?? now)) / 1000);
     frame.last = now;
-    if (arcade.mode !== 'pause') {
+    if (arcade.mode !== 'pause' && !session.isHolding(dt)) {
       update(dt);
     }
     ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
@@ -310,6 +308,7 @@ export function createArcade({ name, art, cell, ink, font, sound, bestiary, text
     }
     hooks.draw();
     drawEffects();
+    session.draw(ctx, arcade.width, arcade.height);
     requestAnimationFrame(frame);
   }
 
@@ -350,37 +349,15 @@ export function createArcade({ name, art, cell, ink, font, sound, bestiary, text
 
   /* Input */
 
-  function bindDrag() {
-    canvas.addEventListener('pointerdown', (event) => {
-      event.preventDefault();
-      audio.wake();
-      if (arcade.mode === 'play') {
-        drag = { id: event.pointerId, x: event.clientX, y: event.clientY };
-        canvas.setPointerCapture(event.pointerId);
-      }
-    });
-    canvas.addEventListener('pointermove', (event) => {
-      if (event.pointerId !== drag?.id) {
-        return;
-      }
-      const unit = (arcade.width / canvas.clientWidth) * 1.25;
-      if (arcade.isAlive()) {
-        hooks.move((event.clientX - drag.x) * unit, (event.clientY - drag.y) * unit);
-      }
-      drag.x = event.clientX;
-      drag.y = event.clientY;
-    });
-    for (const type of ['pointerup', 'pointercancel']) {
-      canvas.addEventListener(type, (event) => {
-        if (event.pointerId === drag?.id) {
-          drag = null;
-        }
-      });
-    }
-  }
+  const drag = bindDrag({
+    audio,
+    isPlaying: () => arcade.mode === 'play',
+    getWidth: () => arcade.width,
+    onMove: (dx, dy) => arcade.isAlive() && hooks.move(dx, dy),
+  });
 
-  function startGame() {
-    Object.assign(arcade, { score: 0, level: 1, lives: 3, respawnIn: 0, invulnerableFor: 1.2 });
+  function startGame(level = 1) {
+    Object.assign(arcade, { score: 0, level, lives: 3, respawnIn: 0, invulnerableFor: 1.2 });
     nextLife = extraLife;
     particles = [];
     labels = [];
@@ -390,6 +367,8 @@ export function createArcade({ name, art, cell, ink, font, sound, bestiary, text
   }
 
   /** Connects a boss fight to this game. */
+  arcade.setTense = session.setTense;
+
   arcade.createFight = ({ player, pace, shoot, hurt, onDefeat }) =>
     createBossFight({
       ctx,
@@ -414,14 +393,14 @@ export function createArcade({ name, art, cell, ink, font, sound, bestiary, text
       figure.append(renderSprite(sprite, 5), label, document.createElement('br'), `${points} pts`);
       byId('bestiary').append(figure);
     }
-    bindDrag();
     bindControls({
       held: arcade.held,
       audio,
-      hasStick: true,
+      hasVertical: true,
       fireKeys: [],
       isPlaying: () => arcade.mode === 'play',
       onStart: () => (arcade.mode === 'pause' ? setMode('play') : startGame()),
+      onRestart: () => startGame(arcade.mode === 'over' ? arcade.level : 1),
       onTogglePause: () => {
         if (arcade.mode === 'play') {
           setMode('pause');

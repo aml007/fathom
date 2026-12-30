@@ -1,6 +1,7 @@
 import { TAU, clamp, randomBetween } from '../../shared/math.js';
 import { createArcade } from '../../shared/arcade.js';
 import { BOSSES } from './bosses.js';
+import { SONG } from './song.js';
 import { ART, CELL, INK, box, dot, shape } from './sprites.js';
 
 const GRAZE_DISTANCE = 24;
@@ -40,6 +41,7 @@ const arcade = createArcade({
   font: "'Michroma', 'Arial Black', sans-serif",
   sound: { wave: 'sine', volume: 0.09, noiseGain: 0.4, noiseCutoff: 1200 },
   extraLife: 5000,
+  song: SONG,
   bestiary: [
     { sprite: 'shard', name: 'Esquirla', points: 30 },
     { sprite: 'spool', name: 'Bobina', points: 60 },
@@ -420,6 +422,7 @@ function update(dt) {
   updateEnemies(dt);
   updateTrusses(dt);
   fight.update(dt);
+  arcade.setTense(Boolean(fight.boss));
   updateShots(dt);
   updateBullets(dt);
   updateLenses(dt);

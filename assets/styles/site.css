@@ -154,9 +154,15 @@ a {
 .caption h2 {
   font: 800 clamp(40px, 4.4vw, 64px) / 0.95 var(--display);
 }
+.record[hidden] {
+  display: none;
+}
 .caption p {
   max-width: 27em;
   margin-top: 8px;
+}
+.caption .record {
+  font-weight: 600;
 }
 .actions {
   display: flex;

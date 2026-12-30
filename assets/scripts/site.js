@@ -71,3 +71,18 @@ function schedule() {
 addEventListener('scroll', schedule, { passive: true });
 addEventListener('resize', schedule);
 update();
+
+/** Shows the visitor's own record under each game. */
+function showRecords() {
+  for (const label of document.querySelectorAll('.record')) {
+    let record = 0;
+    try {
+      record = Number(localStorage.getItem(`fathom:${label.dataset.game}:high-score`)) || 0;
+    } catch {
+      // Storage can be blocked: the page simply shows no records.
+    }
+    label.hidden = record <= 0;
+    label.textContent = `Tu récord: ${wholeNumber.format(record)}`;
+  }
+}
+addEventListener('pageshow', showRecords);

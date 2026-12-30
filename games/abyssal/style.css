@@ -13,6 +13,8 @@
 
 :root {
   color-scheme: light;
+  --display: 'Lilita One', 'Trebuchet MS', sans-serif;
+  --display-weight: 400;
   --case: #f07a35;
   --edge: #a8431a;
   --ink: #2a1108;
@@ -53,15 +55,6 @@ button {
 button:focus-visible {
   outline: 3px solid var(--ink);
   outline-offset: 3px;
-}
-#cabinet {
-  height: 100%;
-  max-width: 520px;
-  margin: auto;
-  padding: 8px 12px 16px;
-  display: grid;
-  gap: 10px;
-  grid-template: 'hud hud' auto 'stage stage' minmax(0, 1fr) 'pad fire' auto/minmax(0, 1.25fr) minmax(0, 1fr);
 }
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -218,84 +211,8 @@ button:focus-visible {
   box-shadow: 0 1px 0 var(--edge);
 }
 
-#move-pad {
-  grid-area: pad;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-#move-pad button,
-#fire-button {
-  height: clamp(68px, 13vh, 104px);
-  display: grid;
-  place-items: center;
-}
-#move-pad button {
-  background: var(--ink);
-  box-shadow: 0 6px 0 #120603;
-}
-#move-left {
-  border-radius: 99px 18px 18px 99px;
-}
-#move-right {
-  border-radius: 18px 99px 99px 18px;
-}
-#move-pad svg {
-  width: 34px;
-  fill: none;
-  stroke: var(--foam);
-  stroke-width: 4;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-#fire-button {
-  grid-area: fire;
-  background: var(--foam);
-  font:
-    400 22px/1 'Lilita One',
-    'Trebuchet MS',
-    sans-serif;
-  box-shadow: 0 6px 0 var(--edge);
-  border-radius: 99px;
-}
-#move-pad .is-pressed,
-#fire-button.is-pressed {
-  transform: translateY(5px);
-  box-shadow: 0 1px 0 #120603;
-}
 @media (orientation: landscape) and (max-height: 540px) {
-  #cabinet {
-    max-width: none;
-    padding: 6px 10px 12px;
-    gap: 4px 10px;
-    grid-template:
-      'pts stage btn' auto 'rec stage ola' auto 'x stage vid' auto '. stage .' minmax(0, 1fr)
-      'pad stage fire' auto/clamp(116px, 18vw, 170px) minmax(0, 1fr) clamp(116px, 18vw, 170px);
-  }
-  #hud {
-    display: contents;
-  }
-  #hud .hud-actions {
-    grid-area: btn;
-    margin: 0;
-    justify-content: flex-end;
-  }
-  #hud div:nth-child(1) {
-    grid-area: pts;
-  }
-  #hud div:nth-child(2) {
-    grid-area: rec;
-  }
-  #hud div:nth-child(3) {
-    grid-area: ola;
-    text-align: right;
-  }
-  #hud div:nth-child(4) {
-    grid-area: vid;
-    text-align: right;
-  }
   #stage {
-    margin-bottom: -6px;
     border-radius: 24px;
   }
   #viewport,
@@ -324,18 +241,6 @@ button:focus-visible {
     font-size: 20px;
     min-height: 44px;
   }
-}
-
-.overlay-actions {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 22px;
-}
-.overlay-actions a {
-  color: inherit;
-  padding: 12px 0;
-  text-underline-offset: 4px;
 }
 
 /* Enemies on the title screen: rows of three, or a single row in landscape */

@@ -1,9 +1,11 @@
 import { TAU, clamp, pick, randomBetween } from '../../shared/math.js';
 import { createAudio, vibrate } from '../../shared/audio.js';
-import { bindControls, releaseAll } from '../../shared/controls.js';
+import { bindControls, bindDrag, releaseAll } from '../../shared/controls.js';
+import { createSession } from '../../shared/session.js';
 import { loadHighScore, saveHighScore } from '../../shared/high-score.js';
 import { createBossFight } from '../../shared/boss-fight.js';
 import { BOSSES } from './bosses.js';
+import { SONG } from './song.js';
 import { ART, shape, dot, poly } from './sprites.js';
 
 const byId = (i) => document.getElementById(i),
@@ -62,7 +64,7 @@ for (const [n, t] of [
 
 const audio = createAudio();
 
-const { wake: wakeAudio, tone: tone, noise: noise } = audio;
+const { tone: tone, noise: noise } = audio;
 
 // State
 let mode = 'title',
@@ -92,7 +94,7 @@ let moduleCount = 0,
   attackTimer = 2,
   shakeTimer = 0,
   wasFiring = 0,
-  previousDrag = null,
+  wasDragging = false,
   banner = ['', ''];
 
 const held = {
@@ -240,9 +242,9 @@ function startWave() {
   }
 }
 
-function startGame() {
+function startGame(from = 1) {
   score = 0;
-  level = 1;
+  level = from;
   lives = 3;
   nextLife = 5000;
   moduleCount = 0;
@@ -265,10 +267,11 @@ function setMode(m) {
   mode = m;
   updateHud();
   releaseAll(held);
-  drag = previousDrag = null;
+  drag.reset();
+  wasDragging = false;
+  session.setMode(m, level);
   wasFiring = 0;
   const T = {
-    title: [byId('overlay-title').textContent, byId('overlay-text').textContent, byId('start-button').textContent],
     pause: ['Pausa', 'Motores al ralentí.', 'Seguir'],
     over: [
       'Remolcador perdido',
@@ -278,7 +281,7 @@ function setMode(m) {
       'Otra vez',
     ],
   }[m];
-  byId('overlay').hidden = !T;
+  byId('overlay').hidden = m === 'play';
   byId('overlay').className = m === 'title' ? '' : 'is-dimmed';
   if (T) {
     byId('overlay-title').textContent = T[0];
@@ -494,9 +497,9 @@ function update(dt) {
     return;
   }
   const press = held.fire && !wasFiring,
-    release = previousDrag && !drag;
+    release = wasDragging && !drag.isActive;
   wasFiring = held.fire;
-  previousDrag = drag;
+  wasDragging = drag.isActive;
   invulnerableFor -= dt;
   cooldown -= dt;
   introTimer -= dt;
@@ -513,7 +516,7 @@ function update(dt) {
     }
   } else {
     playerX = clamp(playerX + (held.right - held.left) * 125 * dt, halfWidth() + 3, width - halfWidth() - 3);
-    if (!docking && intermissionTimer <= 0 && (held.fire || drag)) {
+    if (!docking && intermissionTimer <= 0 && (held.fire || drag.isActive)) {
       shoot();
     }
   }
@@ -685,6 +688,7 @@ function update(dt) {
     }
   }
   fight.update(dt);
+  session.setTense(Boolean(fight.boss));
   shots = shots.filter((s) => {
     for (let k = 0; k < 2; k++) {
       s.y -= 150 * dt;
@@ -1010,10 +1014,12 @@ let lastFrame = 0;
 function frame(t) {
   const dt = Math.min(0.033, (t - lastFrame) / 1000 || 0);
   lastFrame = t;
-  if (mode !== 'pause') {
+  if (mode !== 'pause' && !session.isHolding(dt)) {
     update(dt);
   }
   draw();
+  ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+  session.draw(ctx, width, height);
   requestAnimationFrame(frame);
 }
 
@@ -1062,38 +1068,18 @@ function resize() {
 }
 
 // Input
-let drag = null;
+const session = createSession({ audio, song: SONG, font: DISPLAY_FONT });
 
-canvas.addEventListener('pointerdown', (v) => {
-  v.preventDefault();
-  wakeAudio();
-  if (mode !== 'play') {
-    return;
-  }
-  drag = {
-    id: v.pointerId,
-    x: v.clientX,
-  };
-  canvas.setPointerCapture(v.pointerId);
-});
-
-canvas.addEventListener('pointermove', (v) => {
-  if (!drag || v.pointerId !== drag.id) {
-    return;
-  }
-  if (respawnTimer <= 0) {
-    playerX = clamp(playerX + (((v.clientX - drag.x) * width) / canvas.clientWidth) * 1.25, 12, width - 12);
-  }
-  drag.x = v.clientX;
-});
-
-for (const n of ['pointerup', 'pointercancel']) {
-  canvas.addEventListener(n, (v) => {
-    if (drag && v.pointerId === drag.id) {
-      drag = null;
+const drag = bindDrag({
+  audio,
+  isPlaying: () => mode === 'play',
+  getWidth: () => width,
+  onMove: (dx) => {
+    if (respawnTimer <= 0) {
+      playerX = clamp(playerX + dx, halfWidth() + 3, width - halfWidth() - 3);
     }
-  });
-}
+  },
+});
 
 function togglePause() {
   if (mode === 'play') {
@@ -1115,6 +1101,7 @@ bindControls({
       startGame();
     }
   },
+  onRestart: () => startGame(mode === 'over' ? level : 1),
   onAway: () => {
     if (mode === 'play') {
       setMode('pause');

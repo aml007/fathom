@@ -1,6 +1,7 @@
 import { TAU, clamp } from '../../shared/math.js';
 import { createArcade } from '../../shared/arcade.js';
 import { BOSSES } from './bosses.js';
+import { SONG } from './song.js';
 import { ART, CELL, INK, box, dot, poly, shape } from './sprites.js';
 
 const SCROLL = 34;
@@ -40,6 +41,7 @@ const arcade = createArcade({
   font: "'Black Ops One', 'Arial Black', sans-serif",
   sound: { wave: 'square', volume: 0.05, noiseGain: 0.5, noiseCutoff: 1000 },
   extraLife: 6000,
+  song: SONG,
   bestiary: [
     { sprite: 'dart', name: 'Dardo', points: 30 },
     { sprite: 'hunter', name: 'Cazador', points: 70 },
@@ -449,6 +451,7 @@ function update(dt) {
   updateWarships(dt);
   updateEnemies(dt);
   fight.update(dt);
+  arcade.setTense(Boolean(fight.boss));
   updateShots(dt);
   updateBullets(dt);
 }

@@ -2,6 +2,7 @@ import { TAU, clamp, pick, randomBetween } from '../../shared/math.js';
 import { createArcade } from '../../shared/arcade.js';
 import { createRoute, pointAlong } from '../../shared/routes.js';
 import { BOSSES } from './bosses.js';
+import { SONG } from './song.js';
 import { ART, CELL, INK, dot, poly, shape } from './sprites.js';
 
 const ENEMY_TYPES = {
@@ -90,6 +91,7 @@ const arcade = createArcade({
   font: "'Unbounded', 'Arial Black', sans-serif",
   sound: { wave: 'triangle', volume: 0.08, noiseGain: 0.35, noiseCutoff: 2400 },
   extraLife: 5000,
+  song: SONG,
   bestiary: [
     { sprite: 'sliver', name: 'Astilla', points: 40 },
     { sprite: 'drill', name: 'Broca', points: 60 },
@@ -563,6 +565,7 @@ function update(dt) {
   updateEnemies(dt);
   planAttacks(dt);
   fight.update(dt);
+  arcade.setTense(Boolean(fight.boss));
   updateHazards(dt);
   enemies = [...enemies.filter(({ isGone }) => !isGone), ...offspring];
   offspring = [];

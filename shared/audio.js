@@ -1,10 +1,20 @@
+const MUTED_KEY = 'fathom:muted';
+
+function wasMuted() {
+  try {
+    return localStorage.getItem(MUTED_KEY) === '1';
+  } catch {
+    return false; // Storage can be blocked: sound simply starts on.
+  }
+}
+
 /**
  * Synthesised sound: no audio files. The context is created on the first
  * user gesture (`wake`), as browsers require.
  */
 export function createAudio({ wave = 'sine', volume = 0.09, noiseGain = 0.5, noiseCutoff = 700 } = {}) {
   let context;
-  let enabled = true;
+  let enabled = !wasMuted();
 
   function wake() {
     try {
@@ -56,10 +66,18 @@ export function createAudio({ wave = 'sine', volume = 0.09, noiseGain = 0.5, noi
 
   function toggle() {
     enabled = !enabled;
+    try {
+      localStorage.setItem(MUTED_KEY, enabled ? '0' : '1');
+    } catch {
+      // The choice lasts for this visit only.
+    }
     return enabled;
   }
 
-  return { wake, tone, noise, toggle };
+  /** Clock of the audio context, or null before the first gesture. */
+  const now = () => (context?.state === 'running' ? context.currentTime : null);
+
+  return { wake, tone, noise, toggle, now, isOn: () => enabled };
 }
 
 export function vibrate(milliseconds) {
