@@ -1,20 +1,29 @@
-const DRAG_GAIN = 1.25;
 const TAP_TRAVEL = 8;
 const TAP_TIME = 260;
 
-const STICK_REACH = 40;
-const STICK_REST = 4;
-const STICK_CURVE = 1.4;
-/** A full tilt is faster than the keys, because a thumb also needs time to turn. */
-const STICK_PACE = 1.5;
+/** Slow fingers move the ship as far as they travel themselves, to thread a gap. */
+const PRECISE_GAIN = 1.15;
+/** A flick this long, in pixels, crosses the whole field. */
+const FLICK = 165;
+/** Speed of the finger, in pixels per millisecond, where each gain applies. */
+const SLOW_FINGER = 0.12;
+const FAST_FINGER = 0.9;
 
-const isSideways = matchMedia(
-  '(hover: none) and (pointer: coarse) and (orientation: landscape) and (max-height: 560px)',
-);
+/** Time runs at this pace while no finger is down, for as long as the reserve lasts. */
+const WAITING_PACE = 0.22;
+const WAITING_RESERVE = 1.1;
+const RESERVE_REFILL = 0.7;
+const EASE = 14;
 
-/** Keys and stick together, from -1 to 1 with keys and a little more with the stick. */
-export const steerX = (held) => held.right - held.left + (held.x ?? 0);
-export const steerY = (held) => held.down - held.up + (held.y ?? 0);
+export const steerX = (held) => held.right - held.left;
+export const steerY = (held) => held.down - held.up;
+
+/** How far the ship goes for each pixel of the finger. */
+export function gainFor(speed, stageWidth) {
+  const ramp = Math.min(1, Math.max(0, (speed - SLOW_FINGER) / (FAST_FINGER - SLOW_FINGER)));
+  const quick = Math.max(PRECISE_GAIN, stageWidth / FLICK);
+  return PRECISE_GAIN + (quick - PRECISE_GAIN) * ramp * ramp * (3 - 2 * ramp);
+}
 
 function buzz() {
   try {
@@ -24,79 +33,34 @@ function buzz() {
   }
 }
 
-/** The picture of the stick, drawn where the thumb lands. */
-function createRing() {
-  const ring = document.createElement('div');
-  ring.id = 'stick';
-  ring.hidden = true;
-  ring.append(document.createElement('i'));
-  document.getElementById('cabinet').append(ring);
-  return {
-    show(x, y) {
-      ring.style.left = `${x}px`;
-      ring.style.top = `${y}px`;
-      ring.hidden = false;
-    },
-    tilt: (x, y) => (ring.firstChild.style.translate = `${x}px ${y}px`),
-    hide: () => (ring.hidden = true),
-  };
-}
-
 /**
- * Fingers on the cabinet. There are two ways to steer:
+ * The whole cabinet is an invisible trackpad. The ship copies the travel of the
+ * finger, never its position: it does not matter where the finger lands, and
+ * the hand never has to cover the ship. Slow fingers are precise and quick ones
+ * go further. Every finger steers, so one thumb can take over from the other.
  *
- * drag   the ship copies the travel of the finger. Used with a mouse, and with
- *        phones held upright in games that only move sideways.
- * stick  it appears wherever the thumb lands and only needs a short tilt. Used
- *        on phones held sideways, where any point of the screen will do, and
- *        in every game that also moves up and down.
+ * When the last finger leaves, time slows down for a moment: there is room to
+ * place the thumb again without being punished for it.
  *
- * `isActive` tells whether a finger is down: most games fire while it is.
- *
- * getWidth     width of the field in game units
- * onMove       receives the travel of a drag in game units
- * hasVertical  whether the game moves up and down
- * onTap        optional: a short touch without travel
- * onSecond     optional: another finger lands meanwhile
+ * getWidth   width of the field in game units
+ * onMove     receives the travel in game units
+ * canWait    optional: whether time may slow down now
+ * onTap      optional: a short touch without travel
+ * onSecond   optional: another finger lands meanwhile
  */
-export function bindTouch({ held, audio, isPlaying, getWidth, onMove, hasVertical = false, onTap, onSecond }) {
+export function bindTouch({ audio, isPlaying, getWidth, onMove, canWait = () => true, onTap, onSecond }) {
   const cabinet = document.getElementById('cabinet');
   const canvas = document.getElementById('screen');
   const strip = document.getElementById('strip');
-  const ring = createRing();
-  let finger = null;
+  const fingers = new Map();
+  let isEngaged = false;
+  let reserve = WAITING_RESERVE;
+  let pace = 1;
 
-  function glow({ clientX, clientY }) {
-    const { left, top } = strip.getBoundingClientRect();
-    strip.style.setProperty('--x', `${clientX - left}px`);
-    strip.style.setProperty('--y', `${clientY - top}px`);
-  }
-
-  function lift() {
-    finger = null;
-    held.x = held.y = 0;
-    ring.hide();
-    strip.classList.remove('is-touched', 'has-glow');
-  }
-
-  /** Gentle near the centre and quick at the edge, so small dodges stay small. */
-  function tilt(x, y) {
-    let [dx, dy] = [x - finger.x, hasVertical ? y - finger.y : 0];
-    const reach = Math.hypot(dx, dy);
-    if (reach > STICK_REACH) {
-      // The centre trails behind the thumb, so turning back is immediate.
-      const excess = 1 - STICK_REACH / reach;
-      finger.x += dx * excess;
-      finger.y += dy * excess;
-      dx -= dx * excess;
-      dy -= dy * excess;
-      ring.show(finger.x, finger.y);
+  function settle() {
+    if (!fingers.size) {
+      strip.classList.remove('is-touched');
     }
-    ring.tilt(dx, dy);
-    const travel = Math.min(reach, STICK_REACH);
-    const strength = Math.max(0, (travel - STICK_REST) / (STICK_REACH - STICK_REST)) ** STICK_CURVE * STICK_PACE;
-    held.x = travel ? (dx / travel) * strength : 0;
-    held.y = travel ? (dy / travel) * strength : 0;
   }
 
   cabinet.addEventListener('pointerdown', (event) => {
@@ -109,66 +73,86 @@ export function bindTouch({ held, audio, isPlaying, getWidth, onMove, hasVertica
       return;
     }
     event.preventDefault();
-    if (finger) {
-      onSecond?.();
-      return;
-    }
-    const { pointerId: id, clientX: x, clientY: y } = event;
-    const isStick = !isMouse && (hasVertical || isSideways.matches);
-    finger = { id, isStick, x, y, lastX: x, lastY: y, travel: 0, start: performance.now() };
+    const { pointerId, clientX: x, clientY: y, timeStamp } = event;
+    const isSecond = fingers.size > 0;
+    fingers.set(pointerId, { x, y, isMouse, isSecond, speed: 0, travel: 0, at: timeStamp, start: performance.now() });
+    isEngaged = !isMouse;
     try {
-      cabinet.setPointerCapture(id);
+      cabinet.setPointerCapture(pointerId);
     } catch {
       // The pointer may already be gone.
     }
     if (!isMouse) {
       strip.classList.add('is-touched');
-      strip.classList.toggle('has-glow', !isStick && strip.contains(event.target));
-      glow(event);
       buzz();
     }
-    if (isStick) {
-      document.body.dataset.stick = 'known';
-      ring.show(x, y);
-      ring.tilt(0, 0);
+    if (isSecond) {
+      onSecond?.();
     }
   });
 
   cabinet.addEventListener('pointermove', (event) => {
-    if (finger?.id !== event.pointerId) {
+    const finger = fingers.get(event.pointerId);
+    if (!finger) {
       return;
     }
-    const { clientX: x, clientY: y } = event;
-    const [dx, dy] = [x - finger.lastX, y - finger.lastY];
-    finger.travel += Math.abs(dx) + Math.abs(dy);
-    finger.lastX = x;
-    finger.lastY = y;
-    if (finger.isStick) {
-      tilt(x, y);
-    } else {
-      const unit = (getWidth() / canvas.clientWidth) * DRAG_GAIN;
-      onMove(dx * unit, dy * unit);
-      glow(event);
-    }
+    const [dx, dy] = [event.clientX - finger.x, event.clientY - finger.y];
+    const distance = Math.hypot(dx, dy);
+    const elapsed = Math.max(4, event.timeStamp - finger.at);
+    // Half of the previous speed smooths out uneven touch reports.
+    finger.speed = (finger.speed + distance / elapsed) / 2;
+    finger.travel += distance;
+    finger.x = event.clientX;
+    finger.y = event.clientY;
+    finger.at = event.timeStamp;
+    const stageWidth = canvas.clientWidth;
+    const gain = finger.isMouse ? 1 : gainFor(finger.speed, stageWidth);
+    const unit = (getWidth() / stageWidth) * gain;
+    onMove(dx * unit, dy * unit);
   });
 
   for (const type of ['pointerup', 'pointercancel']) {
     cabinet.addEventListener(type, (event) => {
-      if (finger?.id !== event.pointerId) {
+      const finger = fingers.get(event.pointerId);
+      if (!finger) {
         return;
       }
+      fingers.delete(event.pointerId);
+      settle();
       const isTap = finger.travel < TAP_TRAVEL && performance.now() - finger.start < TAP_TIME;
-      lift();
-      if (type === 'pointerup' && isTap) {
+      if (type === 'pointerup' && isTap && !finger.isSecond) {
         onTap?.();
       }
     });
   }
 
   return {
+    /** Whether a finger is down. */
     get isActive() {
-      return finger !== null;
+      return fingers.size > 0;
     },
-    reset: lift,
+    /** Ships keep firing by themselves while the thumb is being placed again. */
+    get isFiring() {
+      return fingers.size > 0 || isEngaged;
+    },
+    /** Turns real time into game time. Call it once per frame. */
+    warp(dt) {
+      const isWaiting = isEngaged && !fingers.size && reserve > 0 && isPlaying() && canWait();
+      if (isWaiting) {
+        reserve -= dt;
+      } else if (fingers.size) {
+        reserve = Math.min(WAITING_RESERVE, reserve + RESERVE_REFILL * dt);
+      }
+      pace += ((isWaiting ? WAITING_PACE : 1) - pace) * Math.min(1, EASE * dt);
+      document.body.classList.toggle('is-waiting', isWaiting);
+      return dt * pace;
+    },
+    reset() {
+      fingers.clear();
+      isEngaged = false;
+      reserve = WAITING_RESERVE;
+      pace = 1;
+      settle();
+    },
   };
 }

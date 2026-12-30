@@ -528,7 +528,7 @@ function update(dt) {
   introTimer -= dt;
   powerTimer -= dt;
   playerX = clamp(playerX + steerX(held) * 105 * dt, 12, width - 12);
-  if (held.fire || touch.isActive) {
+  if (held.fire || touch.isFiring) {
     shoot();
   }
   // march: one row at a time, bottom to top; the fewer left, the faster
@@ -839,7 +839,7 @@ function frame(t) {
   lastFrame = t;
   requestAnimationFrame(frame);
   if (mode !== 'pause' && !session.isHolding(dt)) {
-    update(dt);
+    update(touch.warp(dt));
   }
   draw();
   ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
@@ -901,7 +901,6 @@ function resize() {
 const session = createSession({ audio, song: SONG, font: DISPLAY_FONT });
 
 const touch = bindTouch({
-  held,
   audio,
   isPlaying: () => mode === 'play',
   getWidth: () => width,

@@ -31,6 +31,14 @@ body {
   cursor: default;
 }
 
+/* Time waits for the thumb: colours fade while it does */
+#screen {
+  transition: filter 0.16s;
+}
+.is-waiting #screen {
+  filter: saturate(0.45) brightness(0.88);
+}
+
 #cabinet #overlay {
   gap: 9px;
 }
@@ -97,23 +105,11 @@ body {
   padding: 0 34px;
   pointer-events: none;
 }
-#strip::after {
-  content: '';
-  position: absolute;
-  top: var(--y, 50%);
-  left: var(--x, 50%);
-  width: 66px;
-  height: 66px;
-  border-radius: 50%;
-  background: var(--case);
-  opacity: 0;
-  pointer-events: none;
-  translate: -50% -50%;
+#strip span,
+#strip i {
+  transition: opacity 0.2s;
 }
-#strip.has-glow::after {
-  opacity: 1;
-}
-#strip.is-touched span {
+#strip.is-touched :is(span, i) {
   opacity: 0;
 }
 #strip i {
@@ -139,28 +135,7 @@ body {
   rotate: 180deg;
 }
 
-/* The stick lands under the thumb */
-#stick {
-  position: fixed;
-  z-index: 3;
-  width: 104px;
-  height: 104px;
-  border: 3px solid var(--foam);
-  border-radius: 50%;
-  background: #0000002e;
-  opacity: 0.62;
-  pointer-events: none;
-  translate: -50% -50%;
-}
-#stick i {
-  position: absolute;
-  inset: 25px;
-  border-radius: 50%;
-  background: var(--case);
-  box-shadow: 0 0 0 3px var(--ink);
-}
-
-/* Sideways: the screen takes all the height, and any point of it steers */
+/* Sideways: the screen takes all the height, and the whole cabinet steers */
 @media (hover: none) and (pointer: coarse) and (orientation: landscape) and (max-height: 560px) {
   #cabinet {
     max-width: none;
@@ -193,26 +168,6 @@ body {
   }
   #figures div {
     font-size: 15px;
-  }
-  /* Rests where the right thumb does, until the stick has been used once */
-  body[data-mode='play']:not([data-stick]) #cabinet::after {
-    content: '';
-    width: 58px;
-    height: 58px;
-    border: 3px solid var(--ink);
-    border-radius: 50%;
-    background: radial-gradient(circle, var(--ink) 34%, transparent 36%);
-    opacity: 0.45;
-    grid-area: 2 / 3 / 4;
-    place-self: end;
-  }
-  .hint-upright {
-    display: none;
-  }
-}
-@media (orientation: portrait) {
-  .hint-sideways {
-    display: none;
   }
 }
 

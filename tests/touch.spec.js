@@ -90,53 +90,85 @@ test('the sound choice is remembered in every game', async ({ page }) => {
   await expect(page.locator('#sound-button')).toHaveAttribute('aria-pressed', 'false');
 });
 
-test('the floating stick needs a short tilt, turns at once and lets go', async ({ page }) => {
+/** Binds the touch controls to a page at rest and moves a finger at a given pace. */
+async function createPad(page) {
   await page.setViewportSize({ width: 740, height: 340 });
   await page.goto('/games/swarm/index.html');
-  const seen = await page.evaluate(async () => {
-    const { bindTouch, steerX, steerY } = await import('/shared/touch.js');
-    const held = { left: 0, right: 0, up: 0, down: 0, fire: 0 };
-    const audio = { wake() {} };
-    const touch = bindTouch({
-      held,
-      audio,
-      hasVertical: true,
+  await page.evaluate(async () => {
+    const { bindTouch } = await import('/shared/touch.js');
+    const pad = { x: 0, y: 0, taps: 0 };
+    pad.touch = bindTouch({
+      audio: { wake() {} },
       isPlaying: () => true,
-      getWidth: () => 370,
-      onMove() {},
+      getWidth: () => document.querySelector('#screen').clientWidth,
+      onMove: (dx, dy) => {
+        pad.x += dx;
+        pad.y += dy;
+      },
+      onTap: () => pad.taps++,
     });
-    const send = (type, clientX, clientY) =>
-      document.querySelector('#stage').dispatchEvent(
-        new PointerEvent(type, {
-          pointerId: 7,
-          pointerType: 'touch',
-          clientX,
-          clientY,
-          bubbles: true,
-          cancelable: true,
-        }),
-      );
-    const read = () => [steerX(held), steerY(held)];
-    send('pointerdown', 600, 200);
-    send('pointermove', 602, 200);
-    const resting = read();
-    send('pointermove', 616, 200);
-    const gentle = read();
-    send('pointermove', 700, 200);
-    const full = read();
-    send('pointermove', 640, 200);
-    const back = read();
-    send('pointermove', 660, 120);
-    const up = read();
-    send('pointerup', 660, 120);
-    return { resting, gentle, full, back, up, after: read(), isActive: touch.isActive };
+    pad.send = (type, clientX, clientY, timeStamp = 0, pointerId = 7) => {
+      const event = new PointerEvent(type, { pointerId, pointerType: 'touch', clientX, clientY, bubbles: true });
+      Object.defineProperty(event, 'timeStamp', { value: timeStamp });
+      document.querySelector('#stage').dispatchEvent(event);
+    };
+    pad.slide = (distance, milliseconds) => {
+      pad.x = pad.y = 0;
+      pad.send('pointerdown', 300, 200);
+      for (let t = 8; t <= milliseconds; t += 8) {
+        pad.send('pointermove', 300 + (distance * t) / milliseconds, 200, t);
+      }
+      pad.send('pointerup', 300 + distance, 200);
+      return pad.x;
+    };
+    window.pad = pad;
   });
-  expect(seen.resting[0]).toBeCloseTo(0);
-  expect(seen.gentle[0]).toBeGreaterThan(0.1);
-  expect(seen.gentle[0]).toBeLessThan(0.7);
-  expect(seen.full[0]).toBeCloseTo(1.5);
-  expect(seen.back[0]).toBeLessThan(0);
-  expect(seen.up[1]).toBeLessThan(-1);
-  expect(seen.after).toEqual([0, 0]);
-  expect(seen.isActive).toBe(false);
+}
+
+test('slow fingers are precise and quick ones cross the field', async ({ page }) => {
+  await createPad(page);
+  const { slow, quick, back, width } = await page.evaluate(() => ({
+    slow: window.pad.slide(40, 800),
+    quick: window.pad.slide(200, 160),
+    back: window.pad.slide(-200, 160),
+    width: document.querySelector('#screen').clientWidth,
+  }));
+  expect(slow).toBeGreaterThan(40);
+  expect(slow).toBeLessThan(50);
+  expect(quick).toBeGreaterThan(width);
+  expect(back).toBeCloseTo(-quick);
+});
+
+test('time waits for the thumb, but not forever', async ({ page }) => {
+  await createPad(page);
+  const run = await page.evaluate(() => {
+    const { touch, send } = window.pad;
+    const second = () => Array.from({ length: 60 }, () => touch.warp(1 / 60)).reduce((sum, dt) => sum + dt, 0);
+    const untouched = second();
+    send('pointerdown', 300, 200);
+    const playing = second();
+    send('pointerup', 300, 200);
+    const waiting = second();
+    second();
+    const spent = second();
+    return { untouched, playing, waiting, spent, isFiring: touch.isFiring };
+  });
+  expect(run.untouched).toBeCloseTo(1);
+  expect(run.playing).toBeCloseTo(1);
+  expect(run.waiting).toBeLessThan(0.35);
+  expect(run.spent).toBeCloseTo(1, 1);
+  expect(run.isFiring).toBe(true);
+});
+
+test('one thumb takes over from the other', async ({ page }) => {
+  await createPad(page);
+  const x = await page.evaluate(() => {
+    const { pad } = window;
+    pad.send('pointerdown', 100, 200, 0, 1);
+    pad.send('pointerdown', 600, 200, 0, 2);
+    pad.send('pointerup', 100, 200, 10, 1);
+    pad.send('pointermove', 610, 200, 200, 2);
+    return pad.x;
+  });
+  expect(x).toBeCloseTo(11.5);
 });

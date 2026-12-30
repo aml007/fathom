@@ -52,11 +52,11 @@ export function createArcade({ name, art, cell, ink, font, sound, bestiary, text
 
   arcade.isAlive = () => arcade.respawnIn <= 0;
   arcade.isVulnerable = () => arcade.isAlive() && arcade.invulnerableFor <= 0;
-  arcade.isFiring = () => Boolean(arcade.held.fire || touch.isActive);
+  arcade.isFiring = () => Boolean(arcade.held.fire || touch.isFiring);
   arcade.direction = () => {
     const [x, y] = [steerX(arcade.held), steerY(arcade.held)];
-    // Two keys at once are not faster than one. The stick already measures its own strength.
-    const length = arcade.held.x || arcade.held.y ? 1 : Math.max(1, Math.hypot(x, y));
+    // Two keys at once are not faster than one.
+    const length = Math.max(1, Math.hypot(x, y));
     return [x / length, y / length];
   };
 
@@ -301,7 +301,7 @@ export function createArcade({ name, art, cell, ink, font, sound, bestiary, text
     const dt = Math.min(0.033, (now - (frame.last ?? now)) / 1000);
     frame.last = now;
     if (arcade.mode !== 'pause' && !session.isHolding(dt)) {
-      update(dt);
+      update(touch.warp(dt));
     }
     ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
     if (shakeFor > 0) {
@@ -351,8 +351,6 @@ export function createArcade({ name, art, cell, ink, font, sound, bestiary, text
   /* Input */
 
   const touch = bindTouch({
-    held: arcade.held,
-    hasVertical: true,
     audio,
     isPlaying: () => arcade.mode === 'play',
     getWidth: () => arcade.width,

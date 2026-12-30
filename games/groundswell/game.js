@@ -997,7 +997,7 @@ function frame(t) {
   lastFrame = t;
   requestAnimationFrame(frame);
   if (mode !== 'pause' && !session.isHolding(dt)) {
-    update(dt);
+    update(touch.warp(dt));
   }
   draw();
   ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
@@ -1047,7 +1047,6 @@ function resize() {
 const session = createSession({ audio, song: SONG, font: DISPLAY_FONT });
 
 const touch = bindTouch({
-  held,
   audio,
   isPlaying: () => mode === 'play',
   getWidth: () => width,
@@ -1056,6 +1055,8 @@ const touch = bindTouch({
       playerX = clamp(playerX + dx, 24, width - 24);
     }
   },
+  // Every tap lifts the finger here, so time never waits.
+  canWait: () => false,
   onTap: () => dropCharge(),
   onSecond: () => dropCharge(),
 });

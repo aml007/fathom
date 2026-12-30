@@ -517,7 +517,7 @@ function update(dt) {
     }
   } else {
     playerX = clamp(playerX + steerX(held) * 125 * dt, halfWidth() + 3, width - halfWidth() - 3);
-    if (!docking && intermissionTimer <= 0 && (held.fire || touch.isActive)) {
+    if (!docking && intermissionTimer <= 0 && (held.fire || touch.isFiring)) {
       shoot();
     }
   }
@@ -1016,7 +1016,7 @@ function frame(t) {
   const dt = Math.min(0.033, (t - lastFrame) / 1000 || 0);
   lastFrame = t;
   if (mode !== 'pause' && !session.isHolding(dt)) {
-    update(dt);
+    update(touch.warp(dt));
   }
   draw();
   ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
@@ -1072,7 +1072,8 @@ function resize() {
 const session = createSession({ audio, song: SONG, font: DISPLAY_FONT });
 
 const touch = bindTouch({
-  held,
+  // Lifting the finger casts the line.
+  canWait: () => !docking,
   audio,
   isPlaying: () => mode === 'play',
   getWidth: () => width,
