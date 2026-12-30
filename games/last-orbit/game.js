@@ -1,6 +1,7 @@
 import { TAU, clamp, randomBetween } from '../../shared/math.js';
 import { createAudio, vibrate } from '../../shared/audio.js';
-import { bindActionButton, bindControls, bindDrag, releaseAll } from '../../shared/controls.js';
+import { bindActionButton, bindControls, releaseAll } from '../../shared/controls.js';
+import { bindTouch, steerX } from '../../shared/touch.js';
 import { createSession } from '../../shared/session.js';
 import { loadHighScore, saveHighScore } from '../../shared/high-score.js';
 import { createBossFight } from '../../shared/boss-fight.js';
@@ -276,7 +277,7 @@ function setMode(m) {
   mode = m;
   updateHud();
   releaseAll(held);
-  drag.reset();
+  touch.reset();
   session.setMode(m, level);
   const T = {
     pause: ['Pausa', 'El enemigo mantiene la posición.', 'Seguir'],
@@ -493,8 +494,8 @@ function update(dt) {
       shieldTimer = shieldCooldown = 0;
     }
   } else {
-    playerX = clamp(playerX + (held.right - held.left) * (shieldTimer > 0 ? 70 : 125) * dt, 12, width - 12);
-    if ((held.fire || drag.isActive) && intermissionTimer <= 0) {
+    playerX = clamp(playerX + steerX(held) * (shieldTimer > 0 ? 70 : 125) * dt, 12, width - 12);
+    if ((held.fire || touch.isActive) && intermissionTimer <= 0) {
       shoot();
     }
   }
@@ -914,7 +915,8 @@ function resize() {
 // Input
 const session = createSession({ audio, song: SONG, font: DISPLAY_FONT });
 
-const drag = bindDrag({
+const touch = bindTouch({
+  held,
   audio,
   isPlaying: () => mode === 'play',
   getWidth: () => width,

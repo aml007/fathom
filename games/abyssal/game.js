@@ -1,6 +1,7 @@
 import { TAU, clamp, randomBetween } from '../../shared/math.js';
 import { createAudio, vibrate } from '../../shared/audio.js';
-import { bindControls, bindDrag, releaseAll } from '../../shared/controls.js';
+import { bindControls, releaseAll } from '../../shared/controls.js';
+import { bindTouch, steerX } from '../../shared/touch.js';
 import { createSession } from '../../shared/session.js';
 import { loadHighScore, saveHighScore } from '../../shared/high-score.js';
 import { createRoute, pointAlong } from '../../shared/routes.js';
@@ -358,7 +359,7 @@ function setMode(m) {
   mode = m;
   updateHud();
   releaseAll(held);
-  drag.reset();
+  touch.reset();
   session.setMode(m, level);
   const T = {
     pause: ['Pausa', 'El batiscafo aguanta la presión.', 'Seguir'],
@@ -571,8 +572,8 @@ function update(dt) {
       invulnerableFor = 2;
     }
   } else {
-    playerX = clamp(playerX + (held.right - held.left) * 125 * dt, 12, width - 12);
-    if ((held.fire || drag.isActive) && intermissionTimer <= 0) {
+    playerX = clamp(playerX + steerX(held) * 125 * dt, 12, width - 12);
+    if ((held.fire || touch.isActive) && intermissionTimer <= 0) {
       shoot();
     }
   }
@@ -1011,7 +1012,8 @@ function resize() {
 // Input
 const session = createSession({ audio, song: SONG, font: "'Lilita One', 'Arial Black', sans-serif" });
 
-const drag = bindDrag({
+const touch = bindTouch({
+  held,
   audio,
   isPlaying: () => mode === 'play',
   getWidth: () => width,

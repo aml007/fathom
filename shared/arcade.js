@@ -1,7 +1,8 @@
 import { TAU, clamp, randomBetween } from './math.js';
 import { createAudio, vibrate } from './audio.js';
 import { createBossFight } from './boss-fight.js';
-import { bindControls, bindDrag, releaseAll } from './controls.js';
+import { bindControls, releaseAll } from './controls.js';
+import { bindTouch, steerX, steerY } from './touch.js';
 import { createSession } from './session.js';
 import { loadHighScore, saveHighScore } from './high-score.js';
 
@@ -35,7 +36,7 @@ export function createArcade({ name, art, cell, ink, font, sound, bestiary, text
     lives: 3,
     respawnIn: 0,
     invulnerableFor: 0,
-    held: { left: 0, right: 0, up: 0, down: 0, fire: 0 },
+    held: { left: 0, right: 0, up: 0, down: 0, x: 0, y: 0, fire: 0 },
   };
 
   let highScore = loadHighScore(name);
@@ -51,12 +52,11 @@ export function createArcade({ name, art, cell, ink, font, sound, bestiary, text
 
   arcade.isAlive = () => arcade.respawnIn <= 0;
   arcade.isVulnerable = () => arcade.isAlive() && arcade.invulnerableFor <= 0;
-  arcade.isFiring = () => Boolean(arcade.held.fire || drag.isActive);
+  arcade.isFiring = () => Boolean(arcade.held.fire || touch.isActive);
   arcade.direction = () => {
-    const { held } = arcade;
-    const x = held.right - held.left;
-    const y = held.down - held.up;
-    const length = Math.max(1, Math.hypot(x, y));
+    const [x, y] = [steerX(arcade.held), steerY(arcade.held)];
+    // Two keys at once are not faster than one. The stick already measures its own strength.
+    const length = arcade.held.x || arcade.held.y ? 1 : Math.max(1, Math.hypot(x, y));
     return [x / length, y / length];
   };
 
@@ -87,7 +87,7 @@ export function createArcade({ name, art, cell, ink, font, sound, bestiary, text
     arcade.mode = mode;
     updateHud();
     releaseAll(arcade.held);
-    drag.reset();
+    touch.reset();
     session.setMode(mode, arcade.level);
     const content = overlayFor(mode);
     byId('overlay').hidden = mode === 'play';
@@ -248,7 +248,8 @@ export function createArcade({ name, art, cell, ink, font, sound, bestiary, text
     if (banner && arcade.mode === 'play') {
       const size = Math.min(18, (arcade.width * 1.15) / banner.title.length);
       arcade.text(banner.title, arcade.width / 2, arcade.height * 0.46, size);
-      arcade.text(banner.subtitle, arcade.width / 2, arcade.height * 0.46 + 17, 8.5, texts.accent);
+      const small = Math.min(8.5, (arcade.width * 1.42) / banner.subtitle.length);
+      arcade.text(banner.subtitle, arcade.width / 2, arcade.height * 0.46 + 17, small, texts.accent);
     }
   }
 
@@ -349,7 +350,9 @@ export function createArcade({ name, art, cell, ink, font, sound, bestiary, text
 
   /* Input */
 
-  const drag = bindDrag({
+  const touch = bindTouch({
+    held: arcade.held,
+    hasVertical: true,
     audio,
     isPlaying: () => arcade.mode === 'play',
     getWidth: () => arcade.width,

@@ -43,17 +43,19 @@ for (const game of GAMES) {
     expect(errors).toEqual([]);
   });
 
-  test(`${game}: sideways, everything fits and nothing covers the screen`, async ({ page }) => {
+  test(`${game}: sideways, the screen takes all the height and nothing covers it`, async ({ page }) => {
     await page.setViewportSize({ width: 740, height: 340 });
     await page.goto(`/games/${game}/index.html`);
     const stage = await page.locator('#stage').boundingBox();
-    const strip = await page.locator('#strip').boundingBox();
+    const buttons = await page.locator('.hud-actions').boundingBox();
     const figures = await page.locator('#figures').boundingBox();
     const start = await page.locator('#start-button').boundingBox();
-    expect(stage.width).toBeGreaterThan(420);
+    expect(stage.width).toBeGreaterThan(540);
     expect(stage.y + stage.height).toBeLessThanOrEqual(340);
-    expect(strip.x).toBeGreaterThanOrEqual(stage.x + stage.width);
-    expect(figures.x + figures.width).toBeLessThanOrEqual(stage.x);
+    expect(stage.height).toBeGreaterThan(320);
+    expect(buttons.x + buttons.width).toBeLessThanOrEqual(stage.x);
+    expect(figures.x).toBeGreaterThanOrEqual(stage.x + stage.width);
+    await expect(page.locator('#strip')).toBeHidden();
     expect(start.y + start.height).toBeLessThanOrEqual(stage.y + stage.height);
     await expect(page.locator('#full-button')).toBeVisible();
   });
@@ -86,4 +88,57 @@ test('the sound choice is remembered in every game', async ({ page }) => {
   await page.locator('#sound-button').tap();
   await page.goto('/games/abyssal/index.html');
   await expect(page.locator('#sound-button')).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('the floating stick needs a short tilt, turns at once and lets go', async ({ page }) => {
+  await page.setViewportSize({ width: 740, height: 340 });
+  await page.goto('/games/swarm/index.html');
+  const seen = await page.evaluate(async () => {
+    const { bindTouch, steerX, steerY } = await import('/shared/touch.js');
+    const held = { left: 0, right: 0, up: 0, down: 0, fire: 0 };
+    const audio = { wake() {} };
+    const touch = bindTouch({
+      held,
+      audio,
+      hasVertical: true,
+      isPlaying: () => true,
+      getWidth: () => 370,
+      onMove() {},
+    });
+    const send = (type, clientX, clientY) =>
+      document
+        .querySelector('#stage')
+        .dispatchEvent(
+          new PointerEvent(type, {
+            pointerId: 7,
+            pointerType: 'touch',
+            clientX,
+            clientY,
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
+    const read = () => [steerX(held), steerY(held)];
+    send('pointerdown', 600, 200);
+    send('pointermove', 602, 200);
+    const resting = read();
+    send('pointermove', 616, 200);
+    const gentle = read();
+    send('pointermove', 700, 200);
+    const full = read();
+    send('pointermove', 640, 200);
+    const back = read();
+    send('pointermove', 660, 120);
+    const up = read();
+    send('pointerup', 660, 120);
+    return { resting, gentle, full, back, up, after: read(), isActive: touch.isActive };
+  });
+  expect(seen.resting[0]).toBeCloseTo(0);
+  expect(seen.gentle[0]).toBeGreaterThan(0.1);
+  expect(seen.gentle[0]).toBeLessThan(0.7);
+  expect(seen.full[0]).toBeCloseTo(1.5);
+  expect(seen.back[0]).toBeLessThan(0);
+  expect(seen.up[1]).toBeLessThan(-1);
+  expect(seen.after).toEqual([0, 0]);
+  expect(seen.isActive).toBe(false);
 });

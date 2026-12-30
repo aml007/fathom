@@ -1,6 +1,7 @@
 import { TAU, clamp, pick, randomBetween } from '../../shared/math.js';
 import { createAudio, vibrate } from '../../shared/audio.js';
-import { bindControls, bindDrag, releaseAll } from '../../shared/controls.js';
+import { bindControls, releaseAll } from '../../shared/controls.js';
+import { bindTouch, steerX } from '../../shared/touch.js';
 import { createSession } from '../../shared/session.js';
 import { loadHighScore, saveHighScore } from '../../shared/high-score.js';
 import { createBossFight } from '../../shared/boss-fight.js';
@@ -276,7 +277,7 @@ function setMode(m) {
   mode = m;
   updateHud();
   releaseAll(held);
-  drag.reset();
+  touch.reset();
   session.setMode(m, level);
   const T = {
     pause: ['Pausa', 'El mar puede esperar.', 'Seguir'],
@@ -513,7 +514,7 @@ function update(dt) {
       mines = [];
     }
   } else {
-    playerX = clamp(playerX + (held.right - held.left) * 95 * dt, 24, width - 24);
+    playerX = clamp(playerX + steerX(held) * 95 * dt, 24, width - 24);
     if (held.fire) {
       dropCharge();
     }
@@ -1045,7 +1046,8 @@ function resize() {
 // Input
 const session = createSession({ audio, song: SONG, font: DISPLAY_FONT });
 
-const drag = bindDrag({
+const touch = bindTouch({
+  held,
   audio,
   isPlaying: () => mode === 'play',
   getWidth: () => width,

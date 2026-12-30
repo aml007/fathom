@@ -110,7 +110,7 @@ body {
   pointer-events: none;
   translate: -50% -50%;
 }
-#strip.is-touched::after {
+#strip.has-glow::after {
   opacity: 1;
 }
 #strip.is-touched span {
@@ -139,44 +139,80 @@ body {
   rotate: 180deg;
 }
 
-/* Sideways: buttons and figures on the left, the screen in the middle, the strip on the right */
+/* The stick lands under the thumb */
+#stick {
+  position: fixed;
+  z-index: 3;
+  width: 104px;
+  height: 104px;
+  border: 3px solid var(--foam);
+  border-radius: 50%;
+  background: #0000002e;
+  opacity: 0.62;
+  pointer-events: none;
+  translate: -50% -50%;
+}
+#stick i {
+  position: absolute;
+  inset: 25px;
+  border-radius: 50%;
+  background: var(--case);
+  box-shadow: 0 0 0 3px var(--ink);
+}
+
+/* Sideways: the screen takes all the height, and any point of it steers */
 @media (hover: none) and (pointer: coarse) and (orientation: landscape) and (max-height: 560px) {
   #cabinet {
     max-width: none;
-    gap: 6px 10px;
-    padding: 6px var(--edge-space) max(6px, env(safe-area-inset-bottom));
+    gap: 6px 8px;
+    padding: 5px var(--edge-space) max(5px, env(safe-area-inset-bottom));
     grid-template:
-      'actions stage strip' auto 'figures stage strip' auto '. stage strip' minmax(0, 1fr) 'extra stage strip' auto /
-      minmax(104px, 1fr) minmax(0, calc((100dvh - 12px) * 1.7)) minmax(104px, 1fr);
+      'actions stage figures' auto '. stage .' minmax(0, 1fr) 'extra stage .' auto /
+      minmax(72px, 1fr) minmax(0, calc((100dvh - 10px) * 1.72)) minmax(72px, 1fr);
+    touch-action: none;
   }
   #cabinet #hud,
   #touch {
     display: contents;
   }
+  #strip {
+    display: none;
+  }
   #hud .hud-actions {
     grid-area: actions;
+    flex-direction: column;
+    gap: 7px;
     margin: 0;
-    flex-wrap: wrap;
-    gap: 6px;
   }
   #figures {
     grid-area: figures;
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 7px 6px;
+    gap: 7px;
+    justify-items: end;
+    text-align: right;
   }
-  #figures div:nth-child(-n + 2) {
-    grid-column: 1 / -1;
+  #figures div {
+    font-size: 15px;
   }
-  #strip {
-    grid-area: strip;
+  /* Rests where the right thumb does, until the stick has been used once */
+  body[data-mode='play']:not([data-stick]) #cabinet::after {
+    content: '';
+    width: 58px;
+    height: 58px;
+    border: 3px solid var(--ink);
+    border-radius: 50%;
+    background: radial-gradient(circle, var(--ink) 34%, transparent 36%);
+    opacity: 0.45;
+    grid-area: 2 / 3 / 4;
+    place-self: end;
   }
-  #strip span {
-    padding: 34px 6px;
+  .hint-upright {
+    display: none;
   }
-  #strip .to-left,
-  #strip .to-right {
-    bottom: 22%;
+}
+@media (orientation: portrait) {
+  .hint-sideways {
+    display: none;
   }
 }
 
