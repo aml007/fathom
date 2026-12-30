@@ -106,18 +106,16 @@ test('the floating stick needs a short tilt, turns at once and lets go', async (
       onMove() {},
     });
     const send = (type, clientX, clientY) =>
-      document
-        .querySelector('#stage')
-        .dispatchEvent(
-          new PointerEvent(type, {
-            pointerId: 7,
-            pointerType: 'touch',
-            clientX,
-            clientY,
-            bubbles: true,
-            cancelable: true,
-          }),
-        );
+      document.querySelector('#stage').dispatchEvent(
+        new PointerEvent(type, {
+          pointerId: 7,
+          pointerType: 'touch',
+          clientX,
+          clientY,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
     const read = () => [steerX(held), steerY(held)];
     send('pointerdown', 600, 200);
     send('pointermove', 602, 200);
