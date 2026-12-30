@@ -128,6 +128,54 @@ export const ART = {
     q.addColorStop(1, '#ffe67600');
     shape(c, q, (c) => c.arc(10, -5, 5, 0, TAU));
   },
+  puffer(c, f) {
+    // frame 1: swollen, about to burst
+    const r = f ? 11 : 7.5;
+    for (let i = 0; i < 12; i++) {
+      const a = (i * TAU) / 12;
+      const reach = r + (f ? 4 : 1.8);
+      shape(
+        c,
+        '#d99a1c',
+        poly(
+          Math.cos(a) * reach,
+          Math.sin(a) * reach,
+          Math.cos(a - 0.2) * r * 0.9,
+          Math.sin(a - 0.2) * r * 0.9,
+          Math.cos(a + 0.2) * r * 0.9,
+          Math.sin(a + 0.2) * r * 0.9,
+        ),
+      );
+    }
+    dot(c, 0, 0, r, '#ffd76a');
+    shape(c, '#fff4cf', (c) => c.ellipse(0, r * 0.45, r * 0.7, r * 0.45, 0, 0, TAU));
+    eye(c, -r * 0.42, -r * 0.25, r * 0.27);
+    eye(c, r * 0.42, -r * 0.25, r * 0.27);
+    shape(c, '#b8503a', (c) => c.ellipse(0, r * 0.25, f ? 1.4 : 1.8, f ? 1.8 : 1, 0, 0, TAU));
+  },
+  eel(c, f) {
+    const s = f ? 4 : -4;
+    const body = (c) => {
+      c.moveTo(0, 10);
+      c.bezierCurveTo(s, 5, -s, 0, 0, -5);
+      c.bezierCurveTo(s, -9, -s * 0.5, -12, 0, -15);
+    };
+    c.lineCap = 'round';
+    for (const [lineWidth, colour] of [
+      [9, '#1f7f6d'],
+      [6, '#7fe8c8'],
+      [1.6, '#fff8b0'],
+    ]) {
+      c.beginPath();
+      body(c);
+      c.lineWidth = lineWidth;
+      c.strokeStyle = colour;
+      c.stroke();
+    }
+    dot(c, 0, 9, 5.4, '#7fe8c8');
+    eye(c, -2.4, 9, 1.7);
+    eye(c, 2.4, 9, 1.7);
+  },
   squid(c, f, hurt) {
     const a = hurt ? '#f4fbef' : '#ff8a3c',
       b = hurt ? '#b9d9d2' : '#d95a1e';

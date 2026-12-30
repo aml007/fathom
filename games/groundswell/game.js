@@ -2,6 +2,8 @@ import { TAU, clamp, pick, randomBetween } from '../../shared/math.js';
 import { createAudio, vibrate } from '../../shared/audio.js';
 import { bindControls, releaseAll } from '../../shared/controls.js';
 import { loadHighScore, saveHighScore } from '../../shared/high-score.js';
+import { createBossFight } from '../../shared/boss-fight.js';
+import { BOSSES } from './bosses.js';
 import { ART, INK, shape, dot, poly, box, prop } from './sprites.js';
 
 const byId = (i) => document.getElementById(i),
@@ -52,6 +54,8 @@ for (const [n, t] of [
   ['patrol', 'Patrulla<br>40 pts'],
   ['freighter', 'Carguero<br>100 pts'],
   ['dart', 'Lancha<br>120 pts'],
+  ['dodger', 'Esquiva<br>150 pts'],
+  ['carrier', 'Nodriza<br>180 pts'],
 ]) {
   const e = document.createElement('figure');
   e.innerHTML = t;
@@ -80,6 +84,7 @@ let mode = 'title',
 highScore = loadHighScore('groundswell');
 
 let submarines = [],
+  hatched = [],
   charges = [],
   mines = [],
   blasts = [],
@@ -118,10 +123,52 @@ const held = {
   laneY = (i) => firstLaneY() + laneGap() * i;
 
 const difficulty = () => 1 + Math.min(level - 1, 14) * 0.05,
-  cycle = () => ((level - 1) / 5) | 0,
-  isNight = () => (level - 1) % 5 === 2 && mode !== 'title';
+  cycle = () => ((level - 1) / 3) | 0,
+  tier = () => Math.floor((level - 1) / 9),
+  isBossWatch = () => level % 3 === 0,
+  isNight = () => [3, 7].includes((level - 1) % 9) && mode !== 'title';
 
-const WAVE_NAMES = ['Patrulla costera', 'Convoy', 'Guardia nocturna', 'Lanchas rápidas', 'El Leviatán'];
+// Every third watch is a boss: the Leviathan and the two in bosses.js take turns.
+const WATCHES = [
+  ['Patrulla costera', 8, ['patrol']],
+  ['Convoy', 9, ['patrol', 'freighter', 'dodger']],
+  ['El Leviatán', 0, ['patrol']],
+  ['Guardia nocturna', 8, ['patrol', 'patrol', 'freighter']],
+  ['Lanchas rápidas', 10, ['dart', 'dodger', 'dart']],
+  ['', 0, ['patrol']],
+  ['Nodrizas', 9, ['carrier', 'patrol', 'dodger']],
+  ['Mar cerrada', 9, ['carrier', 'freighter', 'patrol']],
+  ['', 0, ['patrol']],
+];
+const watch = () => WATCHES[(level - 1) % WATCHES.length];
+
+const fight = createBossFight({
+  ctx,
+  view: () => ({ width, height, isLandscape, surface: surfaceY() }),
+  player: () => ({ x: playerX, y: surfaceY() }),
+  pace: () => difficulty(),
+  isAlive: () => mode === 'play' && respawnTimer <= 0 && introTimer <= 0,
+  shoot: (x, y, angle, speed) => {
+    const [vx, v] = [Math.cos(angle) * speed, -Math.sin(angle) * speed];
+    if (mines.length < 12) {
+      mines.push({ k: 'mine', x, y, vx, v, s: randomBetween(0, 6) });
+    }
+  },
+  hurt: () => hitPlayer(),
+  score: (points, x, y) => addScore(points, x, y),
+  burst: (x, y, colour, count) => {
+    spawnBubbles(x, y, count, colour);
+    blasts.push({ x, y, r: 18, t: 0.4 });
+  },
+  shake: (seconds) => (shakeTimer = reducedMotion ? 0 : seconds),
+  tone: (...args) => tone(...args),
+  noise: (...args) => noise(...args),
+  onDefeat: () => {
+    mines = [];
+    submarines.forEach((e) => (e.gone = 1));
+    vibrate(200);
+  },
+});
 
 const ENEMY_TYPES = {
   patrol: {
@@ -145,15 +192,21 @@ const ENEMY_TYPES = {
     w: 15,
     h: 6,
   },
+  dodger: {
+    p: 150,
+    hp: 1,
+    v: 26,
+    w: 15,
+    h: 8,
+  },
+  carrier: {
+    p: 180,
+    hp: 3,
+    v: 16,
+    w: 24,
+    h: 10,
+  },
 };
-
-const WAVE_MIX = [
-  ['patrol'],
-  ['patrol', 'freighter'],
-  ['patrol', 'patrol', 'freighter'],
-  ['dart', 'patrol', 'dart'],
-  ['patrol'],
-];
 
 function startWave() {
   submarines = [];
@@ -162,24 +215,31 @@ function startWave() {
   blasts = [];
   supplyBuoy = null;
   boss = null;
+  fight.clear();
   introTimer = 1.8;
   sunkCount = chargesUsed = chargesHit = 0;
-  const s = (level - 1) % 5;
-  waveGoal = [8, 9, 8, 10, 0][s] + cycle() * 2;
-  banner = ['Guardia ' + level, WAVE_NAMES[s]];
+  const [name, goal] = watch();
+  waveGoal = goal && goal + tier() * 2;
+  banner = ['Guardia ' + level, name];
   laneTimers = Array.from(
     {
       length: 8,
     },
     (_, i) => 1 + ((i * 5) % 6) * 0.75,
   );
-  if (s === 4) {
+  const turn = Math.floor((level - 1) / 3) % (BOSSES.length + 1);
+  if (isBossWatch() && turn > 0) {
+    const definition = BOSSES[turn - 1];
+    fight.start(definition, tier());
+    banner = [definition.name, definition.hint];
+  } else if (isBossWatch()) {
+    banner = ['El Leviatán', 'Acierta en las escotillas abiertas'];
     boss = {
       x: width / 2,
       t: 0,
       f: 0,
       h: [0, 1, 2].map((i) => ({
-        hp: 3 + cycle(),
+        hp: 2 + tier(),
         t: i * 1.5,
         f: 0,
         open: 0,
@@ -332,13 +392,21 @@ function blast(x, y, r, own, chain = 0) {
     addScore(n, e.x, e.y - 12, chain ? n + ' en cadena' : n);
     spawnBubbles(e.x, e.y, 14);
     tone(240, 60, 0.5, 'triangle', 0.08);
-    if (e.k === 'freighter' && !supplyBuoy && doubleTimer <= 0) {
+    if (e.k === 'carrier') {
+      // The last thing it does is let its launch go.
+      const launch = { ...ENEMY_TYPES.dart, k: 'dart', l: e.l, d: e.x < width / 2 ? 1 : -1, x: e.x, y: e.y };
+      hatched.push({ ...launch, v: ENEMY_TYPES.dart.v * difficulty(), m: 0.6, f: 0, lit: 1 });
+    }
+    if ((e.k === 'freighter' || e.k === 'carrier') && !supplyBuoy && doubleTimer <= 0) {
       supplyBuoy = {
         x: clamp(e.x, 16, width - 16),
         y: e.y,
         t: 9,
       };
     }
+  }
+  if (own && fight.blast(x, y, r) && !chain) {
+    chargesHit++;
   }
   if (boss && own) {
     boss.h.forEach((q, i) => {
@@ -387,6 +455,7 @@ function hitPlayer() {
   vibrate(130);
   shakeTimer = reducedMotion ? 0 : 0.4;
   doubleTimer = 0;
+  fight.clearHazards();
   respawnTimer = 1.7;
   for (let i = 0; i < 26; i++) {
     particles.push({
@@ -463,7 +532,8 @@ function update(dt) {
     return;
   }
   const h = difficulty(),
-    mix = WAVE_MIX[(level - 1) % 5];
+    [, , mix] = watch(),
+    isBoss = boss || fight.boss;
   if (isNight()) {
     const o = sonarTime;
     sonarTime = (sonarTime + dt) % 2.6;
@@ -473,7 +543,7 @@ function update(dt) {
   }
   // at most one submarine per lane, so they never overlap
   for (let i = 0; i < laneCount() && introTimer <= 0.8; i++) {
-    if (boss && i > (isLandscape ? 0 : 2)) {
+    if (isBoss && i > (isLandscape ? 0 : 1)) {
       break;
     }
     if (submarines.some((e) => e.l === i)) {
@@ -482,8 +552,8 @@ function update(dt) {
     laneTimers[i] -= dt;
     if (
       laneTimers[i] <= 0 &&
-      (boss || submarines.length < Math.min(laneCount(), 4 + cycle())) &&
-      (boss || sunkCount + submarines.length < waveGoal)
+      (isBoss || submarines.length < Math.min(laneCount(), 4 + tier())) &&
+      (isBoss || sunkCount + submarines.length < waveGoal)
     ) {
       const k = pick(mix),
         q = ENEMY_TYPES[k],
@@ -503,9 +573,23 @@ function update(dt) {
       });
     }
   }
+  fight.update(dt);
   for (const e of submarines) {
     const q = ENEMY_TYPES[e.k];
     e.f -= dt;
+    if (e.k === 'dodger') {
+      // It hears the charges above and turns round, but needs time to recover.
+      e.rest = (e.rest ?? 0) - dt;
+      const isInDanger = charges.some((d) => Math.abs(d.x - e.x) < 34 && e.y - d.y > 0 && e.y - d.y < 62);
+      if (e.rest <= 0 && isInDanger && e.x > 20 && e.x < width - 20) {
+        e.rest = 3.6;
+        e.d *= -1;
+        e.dash = 0.9;
+        tone(700, 1100, 0.15, 'triangle', 0.04);
+      }
+      e.dash = Math.max(0, (e.dash ?? 0) - dt);
+      e.x += e.v * e.d * dt * e.dash * 2.4;
+    }
     e.x += e.v * e.d * dt;
     e.y = laneY(e.l);
     if (e.d > 0 ? e.x > width + q.w + 14 : e.x < -q.w - 14) {
@@ -589,6 +673,7 @@ function update(dt) {
       }
     } else if (m.fuse == null) {
       m.y -= m.v * dt;
+      m.x = clamp(m.x + (m.vx ?? 0) * dt, 6, width - 6);
       m.x += Math.sin(time * 2 + m.s) * 4 * dt;
       if (m.y <= surfaceY() + 5) {
         m.y = surfaceY() + 5;
@@ -630,13 +715,15 @@ function update(dt) {
         (e) => !e.gone && Math.abs(e.x - d.x) < ENEMY_TYPES[e.k].w + 2 && Math.abs(e.y - d.y) < ENEMY_TYPES[e.k].h + 4,
       ) || mines.some((m) => !m.gone && Math.hypot(m.x - d.x, m.y - d.y) < 11);
     const onBoss = boss && Math.abs(d.x - boss.x) < 72 && d.y > bossDepth() - 14;
-    if (hit || onBoss || d.y > height - 10) {
+    if (hit || onBoss || fight.touches(d.x, d.y, 4) || d.y > height - 10) {
       blast(d.x, d.y, 16, 1);
       return false;
     }
     return true;
   });
-  submarines = submarines.filter((e) => !e.gone);
+  submarines = [...submarines.filter((e) => !e.gone), ...hatched];
+  sunkCount -= hatched.length;
+  hatched = [];
   mines = mines.filter((m) => !m.gone);
   if (supplyBuoy) {
     supplyBuoy.t -= dt;
@@ -656,13 +743,13 @@ function update(dt) {
       supplyBuoy = null;
     }
   }
-  if (!boss && respawnTimer <= 0 && (waveGoal ? sunkCount >= waveGoal && !submarines.length : 1)) {
+  if (!boss && !fight.boss && respawnTimer <= 0 && (waveGoal ? sunkCount >= waveGoal && !submarines.length : 1)) {
     intermissionTimer = 2.6;
     mines = [];
     charges = [];
     const ac = chargesUsed ? Math.min(100, Math.round((chargesHit / chargesUsed) * 100)) : 0,
       n = (waveGoal ? 100 : 1000) + ac * 5;
-    banner = [waveGoal ? 'Aguas despejadas' : '¡Leviatán hundido!', `Puntería ${ac} % · +${n} puntos`];
+    banner = [waveGoal ? 'Aguas despejadas' : '¡Jefe hundido!', `Puntería ${ac} % · +${n} puntos`];
     addScore(n);
     [262, 330, 392].forEach((f, i) => tone(f, f, 0.24, 'triangle', 0.09, i * 0.12));
   }
@@ -814,6 +901,7 @@ function draw() {
     if (boss) {
       drawBoss(boss);
     }
+    fight.draw();
     for (const e of submarines) {
       ctx.globalAlpha = N ? e.lit : e.f > 0 ? 0.5 : 1;
       drawSprite(e.k, f, e.x, e.y, e.d);

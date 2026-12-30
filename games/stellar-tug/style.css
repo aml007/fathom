@@ -341,3 +341,62 @@ button:focus-visible {
   padding: 12px 0;
   text-underline-offset: 4px;
 }
+
+/* Enemies on the title screen: rows of three, or a single row in landscape */
+#bestiary {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px 0;
+  width: 100%;
+  max-width: 320px;
+}
+#bestiary figure {
+  flex: 0 0 33%;
+  font-size: 14px;
+  line-height: 1.15;
+}
+#bestiary canvas {
+  width: 50px;
+  height: auto;
+}
+@media (max-height: 700px) and (orientation: portrait) {
+  #overlay:not(.is-dimmed) {
+    justify-content: center;
+    gap: 9px;
+    padding: 8px 10px;
+  }
+  #overlay:not(.is-dimmed) h1 {
+    font-size: 30px;
+  }
+  #overlay p {
+    font-size: 15px;
+  }
+  #bestiary {
+    gap: 6px 0;
+  }
+  #bestiary figure {
+    font-size: 12.5px;
+  }
+  #bestiary canvas {
+    width: 36px;
+  }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  #bestiary {
+    flex-wrap: nowrap;
+    gap: 2px;
+    max-width: 460px;
+  }
+  #bestiary figure {
+    width: auto;
+    flex: 1 1 0;
+    font-size: 12px;
+  }
+  #bestiary canvas {
+    width: 42px;
+  }
+}
+.is-dimmed #bestiary {
+  display: none;
+}

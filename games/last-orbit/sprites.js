@@ -37,6 +37,25 @@ export const ART = {
     shape(c, INK, (c) => c.roundRect(-5.5, -2, 11, 4.5, 2.2));
     dot(c, f ? 3 : -3, 0.2, 1.7, '#ff5a3c');
   },
+  lancer(c, f) {
+    // steel blue: a long barrel between two vanes
+    for (const side of [-1, 1]) {
+      shape(c, side < 0 ? '#7f9fe8' : '#4a68b8', poly(side * 3, -7, side * 12, -11, side * 9, 3, side * 3, 5));
+      shape(c, '#c9d6ff', poly(side * 12, -11, side * 9, 3, side * 13, 6));
+    }
+    shape(c, '#5a78cc', box(-4, -10, 8, 15, 3));
+    shape(c, '#c9d6ff', box(-2, 3, 4, 11, 1));
+    dot(c, 0, -3, 3.2, INK);
+    dot(c, 0, -3, f ? 2.2 : 1.4, '#ff8a3c');
+  },
+  ram(c, f) {
+    // violet: a blunt wedge that drops
+    shape(c, f ? '#ffd27a' : '#ff8a3c', poly(-4, -9, 0, f ? -16 : -13, 4, -9));
+    shape(c, '#8a5bd6', poly(-11, -8, -4, -10, 0, 13, -7, 5));
+    shape(c, '#6238a8', poly(11, -8, 4, -10, 0, 13, 7, 5));
+    shape(c, '#d9c6ff', poly(-4, -6, 4, -6, 0, 6));
+    dot(c, 0, -3, 2, INK);
+  },
   crystal(c, f, n = 3) {
     // turquoise: living rock that splits
     const z = SIZE[n];

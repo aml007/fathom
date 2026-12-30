@@ -41,6 +41,33 @@ export const ART = {
     shape(ctx, '#98a3b5', poly(0, 15, 5, 0, 4, -11, 0, -12));
     dot(ctx, 0, 1, 2.8, '#e8453c');
   },
+  harpoon(ctx, frame) {
+    bothSides((side) => {
+      shape(ctx, side < 0 ? '#7fb0d8' : '#4a78a0', poly(side * 4, -9, side * 15, -13, side * 12, 2, side * 4, 7));
+      shape(ctx, '#d7dde6', box(side * 13 - 1.3, -4, 2.6, 13, 1.2));
+    });
+    shape(ctx, '#5b8ab8', box(-5, -12, 10, 19, 4));
+    shape(ctx, '#d7dde6', poly(-2, 6, 2, 6, 2, 13, 5, 13, 0, 20, -5, 13, -2, 13));
+    dot(ctx, 0, -4, 3.4, INK);
+    dot(ctx, 0, -4, frame ? 2.4 : 1.4, '#ffd84a');
+  },
+  shield(ctx, frame) {
+    // frame 1: plate open
+    bothSides((side) => {
+      shape(ctx, side < 0 ? '#8d99ab' : '#5b667a', poly(side * 2, -14, side * 14, -9, side * 12, 4, side * 2, 6));
+      const reach = frame ? 8 : 0;
+      shape(
+        ctx,
+        side < 0 ? '#f06a5c' : '#a32f24',
+        poly(side * reach, 1, side * (14 + reach * 0.5), -3, side * (13 + reach * 0.5), 9, side * reach, 15),
+      );
+    });
+    if (frame) {
+      dot(ctx, 0, 5, 6, INK);
+      dot(ctx, 0, 5, 4, '#ffd84a');
+    }
+    dot(ctx, 0, -7, 2.4, '#ffd84a');
+  },
   mine(ctx, frame) {
     for (let i = 0; i < 8; i++) {
       const angle = (i * TAU) / 8;

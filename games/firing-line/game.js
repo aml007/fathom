@@ -1,5 +1,6 @@
-import { TAU, clamp, pick, randomBetween } from '../../shared/math.js';
+import { TAU, clamp } from '../../shared/math.js';
 import { createArcade } from '../../shared/arcade.js';
+import { BOSSES } from './bosses.js';
 import { ART, CELL, INK, box, dot, poly, shape } from './sprites.js';
 
 const SCROLL = 34;
@@ -11,6 +12,8 @@ const HULL = { width: 84, length: 176 };
 const ENEMY_TYPES = {
   dart: { points: 30, colour: '#c7ced8', health: 1, radius: 10 },
   hunter: { points: 70, colour: '#8d99ab', health: 3, radius: 14 },
+  harpoon: { points: 110, colour: '#7fb0d8', health: 4, radius: 13 },
+  shield: { points: 130, colour: '#e8453c', health: 5, radius: 15 },
   mine: { points: 90, colour: '#ffd84a', health: 4, radius: 13 },
 };
 
@@ -21,7 +24,6 @@ let shots = [];
 let bullets = [];
 let enemies = [];
 let warships = [];
-let flagship = null;
 let script = [];
 let clock = 0;
 let nextFrontIn = 0;
@@ -42,6 +44,8 @@ const arcade = createArcade({
     { sprite: 'dart', name: 'Dardo', points: 30 },
     { sprite: 'hunter', name: 'Cazador', points: 70 },
     { sprite: 'mine', name: 'Mina', points: 90 },
+    { sprite: 'harpoon', name: 'Arponero', points: 110 },
+    { sprite: 'shield', name: 'Escudero', points: 130 },
     { sprite: 'turret', name: 'Torreta', points: 120 },
   ],
   texts: {
@@ -56,6 +60,22 @@ const arcade = createArcade({
 
 const { audio } = arcade;
 const difficulty = () => 1 + Math.min(arcade.level - 1, 12) * 0.06;
+
+const fight = arcade.createFight({
+  player: () => player,
+  pace: difficulty,
+  shoot: (x, y, angle, speed) => {
+    if (bullets.length < 40) {
+      bullets.push({ x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed });
+    }
+  },
+  hurt: () => hit(),
+  onDefeat: () => {
+    bullets = [];
+    nextFrontIn = 3;
+    arcade.showBanner('Línea rota', 'Frente completado', 2.4);
+  },
+});
 
 /* ---------- Front script ---------- */
 
@@ -73,7 +93,14 @@ function squadron(time, x, side) {
 function writeScript(level) {
   const flip = level % 2 ? (x) => x : (x) => 1 - x;
   const side = level % 2 ? 1 : -1;
+  const veterans = [
+    { time: 10.5, kind: 'harpoon', x: flip(0.66) },
+    { time: 22.5, kind: 'shield', x: flip(0.4) },
+    { time: 33, kind: 'harpoon', x: flip(0.6) },
+    { time: 37, kind: 'shield', x: flip(0.3) },
+  ].slice(0, Math.min(4, level + 1));
   return [
+    ...veterans,
     ...squadron(1.8, flip(0.68), side),
     { time: 5, kind: 'warship', x: flip(0.28) },
     ...squadron(8, flip(0.72), -side),
@@ -87,7 +114,7 @@ function writeScript(level) {
     { time: 35, kind: 'mine', x: flip(0.74) },
     ...[0.2, 0.5, 0.8].map((x, i) => ({ time: 39.5 + i * 0.7, kind: 'hunter', x: flip(x) })),
     ...squadron(43.5, 0.5, side),
-    { time: 50, kind: 'flagship' },
+    { time: 49, kind: 'boss' },
   ].sort((a, b) => a.time - b.time);
 }
 
@@ -107,11 +134,10 @@ function spawn({ kind, x, side }) {
       volley: 1.4 + i * 0.5,
     }));
     warships.push({ x: clamp(width * x, 46, width - 46), y: -HULL.length / 2, turrets, isDisarmed: false });
-  } else if (kind === 'flagship') {
-    const health = 30 + arcade.level * 6;
-    flagship = { x: width / 2, y: -60, clock: 0, health, maxHealth: health, flash: 0, volley: 2.4, count: 0 };
-    flagship.turrets = [-52, 0, 52].map((offset) => ({ offset, health: 9, flash: 0 }));
-    arcade.showBanner('El Bastión', 'Destruye sus tres torretas');
+  } else if (kind === 'boss') {
+    const boss = BOSSES[(arcade.level - 1) % BOSSES.length];
+    fight.start(boss, Math.floor((arcade.level - 1) / BOSSES.length));
+    arcade.showBanner(boss.name, boss.hint, 2.4);
     audio.tone(98, 73, 1.1, 'sawtooth', 0.05);
   } else {
     const { health } = ENEMY_TYPES[kind];
@@ -126,7 +152,7 @@ function start() {
   bullets = [];
   enemies = [];
   warships = [];
-  flagship = null;
+  fight.clear();
   respawn();
   startFront();
 }
@@ -205,6 +231,7 @@ function damage(enemy, amount = 1) {
 function hit() {
   if (arcade.hitPlayer(player.x, player.y, '#5fe0d0')) {
     bullets = [];
+    fight.clearHazards();
     weapon = Math.max(1, weapon - 1);
   }
 }
@@ -240,80 +267,6 @@ function disarm(warship) {
   }
 }
 
-/* ---------- Flagship ---------- */
-
-const hasTurrets = () => flagship.turrets.some(({ health }) => health > 0);
-
-function updateFlagship(dt) {
-  const { width } = arcade;
-  flagship.clock += dt;
-  flagship.flash -= dt;
-  flagship.turrets.forEach((turret) => (turret.flash -= dt));
-  flagship.y += ((arcade.isLandscape ? 44 : 62) - flagship.y) * Math.min(1, dt * 1.1);
-  flagship.x = width / 2 + Math.sin(flagship.clock * 0.55) * (width / 2 - 92);
-  flagship.volley -= dt;
-  if (flagship.volley > 0 || !arcade.isAlive()) {
-    return;
-  }
-  flagship.count++;
-  if (hasTurrets()) {
-    flagship.volley = 0.85 / difficulty();
-    const working = flagship.turrets.filter(({ health }) => health > 0);
-    const { offset } = working[flagship.count % working.length];
-    fireAt(flagship.x + offset, flagship.y + 16, angleToPlayer(flagship.x + offset, flagship.y + 16));
-  } else {
-    flagship.volley = 1.5 / difficulty();
-    const phase = flagship.count % 2 ? 0 : 0.17;
-    for (let i = 0; i < 8; i++) {
-      fireAt(flagship.x, flagship.y + 14, 0.35 + phase + i * 0.34, 64);
-    }
-  }
-}
-
-/** Returns true when the shot is spent. */
-function hitFlagship({ x, y }) {
-  const turret = flagship.turrets.find(
-    ({ offset, health }) => health > 0 && Math.hypot(x - flagship.x - offset, y - flagship.y - 13) < 10,
-  );
-  if (turret) {
-    turret.health--;
-    turret.flash = 0.08;
-    if (turret.health === 0) {
-      arcade.addScore(300, flagship.x + turret.offset, flagship.y + 24);
-      arcade.burst(flagship.x + turret.offset, flagship.y + 13, '#ff8a3c', 18);
-      audio.noise(0.4, 1000);
-    }
-    return true;
-  }
-  if (Math.hypot((x - flagship.x) / 4, y - flagship.y) > 20) {
-    return false;
-  }
-  if (hasTurrets()) {
-    return true;
-  }
-  flagship.health--;
-  flagship.flash = 0.08;
-  audio.tone(260, 190, 0.05, 'triangle', 0.06);
-  if (flagship.health <= 0) {
-    sinkFlagship();
-  }
-  return true;
-}
-
-function sinkFlagship() {
-  const { x, y } = flagship;
-  flagship = null;
-  bullets = [];
-  arcade.addScore(2500 + arcade.level * 500, x, y);
-  for (let i = 0; i < 7; i++) {
-    arcade.burst(x + randomBetween(-56, 56), y + randomBetween(-14, 14), pick(['#ffd84a', '#ff8a3c']), 15, 130);
-  }
-  arcade.shake(0.5);
-  audio.noise(1.3, 700);
-  nextFrontIn = 3;
-  arcade.showBanner('Línea rota', 'Frente completado', 2.4);
-}
-
 /* ---------- Simulation ---------- */
 
 function updatePlayer(dt) {
@@ -338,6 +291,32 @@ const behaviours = {
     if (enemy.volley <= 0 && enemy.y < player.y - 50) {
       enemy.volley = 1.7 / pace;
       fireAt(enemy.x, enemy.y + 13, Math.PI / 2, 105);
+    }
+  },
+  /** Keeps its distance and burns a whole column after a warning. */
+  harpoon(enemy, dt, pace) {
+    const isLeaving = enemy.age > 11;
+    enemy.y += isLeaving ? 60 * dt : (arcade.height * 0.2 - enemy.y) * Math.min(1, dt * 1.5);
+    if (!enemy.isCharging) {
+      enemy.x += clamp(player.x - enemy.x, -26, 26) * dt * 1.4;
+    }
+    if (enemy.volley <= 0 && !isLeaving) {
+      enemy.volley = 3.4 / pace;
+      enemy.isCharging = 1.5 / pace;
+      const { x, y } = enemy;
+      fight.act.beam([x, y + 14, x, arcade.height + 10], { width: 11, colour: '#7fb0d8' });
+    }
+    enemy.isCharging = Math.max(0, (enemy.isCharging ?? 0) - dt);
+  },
+  /** Hides behind its plate and only opens it to shoot. */
+  shield(enemy, dt, pace) {
+    enemy.y += 24 * pace * dt;
+    enemy.x = enemy.baseX + Math.sin(enemy.age * 0.7) * arcade.width * 0.16;
+    enemy.isOpen = enemy.age % 2.8 > 1.4;
+    if (enemy.isOpen && enemy.volley <= 0 && enemy.y < player.y - 40) {
+      enemy.volley = 2.2 / pace;
+      const aim = angleToPlayer(enemy.x, enemy.y);
+      [-0.25, 0, 0.25].forEach((spread) => fireAt(enemy.x, enemy.y + 12, aim + spread, 76));
     }
   },
   mine(enemy, dt, pace) {
@@ -418,11 +397,16 @@ function updateShots(dt) {
       const target = enemies.find(
         (enemy) => !enemy.isGone && Math.hypot(enemy.x - shot.x, enemy.y - shot.y) < ENEMY_TYPES[enemy.kind].radius + 1,
       );
+      if (target?.kind === 'shield' && !target.isOpen) {
+        arcade.burst(shot.x, shot.y, '#ffffff', 2, 40);
+        audio.tone(1500, 1400, 0.03, 'square', 0.02);
+        return false;
+      }
       if (target) {
         damage(target);
         return false;
       }
-      if (hitWarship(shot) || (flagship && hitFlagship(shot))) {
+      if (hitWarship(shot) || fight.hit(shot)) {
         return false;
       }
     }
@@ -456,7 +440,7 @@ function update(dt) {
       arcade.setLevel(arcade.level + 1);
       startFront();
     }
-  } else if (!flagship) {
+  } else if (!fight.boss) {
     clock += dt;
     while (script.length && script[0].time <= clock) {
       spawn(script.shift());
@@ -464,9 +448,7 @@ function update(dt) {
   }
   updateWarships(dt);
   updateEnemies(dt);
-  if (flagship) {
-    updateFlagship(dt);
-  }
+  fight.update(dt);
   updateShots(dt);
   updateBullets(dt);
 }
@@ -554,30 +536,6 @@ function drawWarships() {
   }
 }
 
-function drawFlagship() {
-  const { ctx } = arcade;
-  const { x, y, flash, health, maxHealth, turrets, clock: age } = flagship;
-  const side = (direction, points) => poly(...points.map((value, i) => (i % 2 ? y + value : x + direction * value)));
-  const plate = [0, -28, 34, -26, 44, -16, 78, -20, 86, -6, 80, 14, 60, 20, 34, 16, 20, 26, 0, 28];
-  shape(ctx, '#14070b66', (pen) => pen.ellipse(x + 12, y + 20, 84, 26, 0, 0, TAU));
-  for (const [direction, colour] of [
-    [-1, '#5d6a84'],
-    [1, '#414d66'],
-  ]) {
-    shape(ctx, flash > 0 ? '#fff' : colour, side(direction, plate));
-    shape(ctx, '#e8453c', side(direction, [70, -15, 78, -16, 82, -6, 74, -4]));
-    shape(ctx, '#2b3449', side(direction, [16, -20, 32, -19, 38, -11, 16, -10]));
-  }
-  shape(ctx, '#232b3f', box(x - 13, y - 22, 26, 20, 4));
-  dot(ctx, x, y - 12, hasTurrets() ? 4 : 8 + Math.sin(age * 8), hasTurrets() ? '#e8453c' : '#ffd84a');
-  dot(ctx, x, y - 12, 2.4, '#fff');
-  turrets.forEach((turret) => drawTurret(x + turret.offset, y + 13, turret));
-  ctx.fillStyle = INK;
-  ctx.fillRect(arcade.width / 2 - 45, 8, 90, 4);
-  ctx.fillStyle = '#ffd84a';
-  ctx.fillRect(arcade.width / 2 - 45, 8, (90 * health) / maxHealth, 4);
-}
-
 function drawWeapon() {
   const { ctx, height } = arcade;
   for (let i = 1; i < MAX_WEAPON; i++) {
@@ -595,12 +553,11 @@ function draw() {
     return;
   }
   drawWarships();
-  if (flagship) {
-    drawFlagship();
-  }
-  for (const { kind, x, y, flash } of enemies) {
-    arcade.shadow(kind, x + 9, y + 15, time * 5);
-    arcade.sprite(kind, x, y, { frame: time * 5, flash: flash > 0 });
+  fight.draw();
+  for (const { kind, x, y, flash, isOpen } of enemies) {
+    const frame = kind === 'shield' ? Number(isOpen) : time * 5;
+    arcade.shadow(kind, x + 9, y + 15, frame);
+    arcade.sprite(kind, x, y, { frame, flash: flash > 0 });
   }
   shots.forEach(({ x, y, angle }) => arcade.sprite('shot', x, y, { angle }));
   if (arcade.isPlayerVisible()) {

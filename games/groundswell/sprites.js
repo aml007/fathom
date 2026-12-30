@@ -60,6 +60,34 @@ export const ART = {
     shape(c, INK, (c) => c.ellipse(6, -1.5, 3.5, 1.8, 0, 0, TAU));
     shape(c, '#a8407c', box(-3, -7, 6, 4, 1.5));
   },
+  dodger(c, f) {
+    prop(c, -14, f);
+    shape(c, '#c98f12', poly(-10, -3, -17, -11, -4, -6));
+    shape(c, '#c98f12', poly(-10, 3, -17, 11, -4, 6));
+    shape(c, '#ffb74a', (c) => c.ellipse(1, 0, 14, 7, 0, 0, TAU));
+    shape(c, '#c98f12', (c) => {
+      c.ellipse(1, 0, 14, 7, 0, 0, Math.PI);
+      c.quadraticCurveTo(0, 3, 15, 0);
+    });
+    dot(c, 8, -1.5, 4, '#fff6dd');
+    dot(c, 9.5, -1, 2, INK);
+    // Ears: it listens to what falls
+    shape(c, null, (c) => c.arc(-1, -9, 4, Math.PI, 0), 1.6, '#fff6dd');
+    dot(c, -1, -8, 1.4, '#fff6dd');
+  },
+  carrier(c, f) {
+    prop(c, -26, f);
+    shape(c, '#4f6fb0', box(-14, -15, 13, 8, 2.5));
+    shape(c, '#8fb0ee', box(-25, -9, 50, 19, 9));
+    shape(c, '#4f6fb0', (c) => {
+      c.roundRect(-25, 1, 50, 9, [0, 0, 9, 9]);
+    });
+    shape(c, INK, box(-3, -4, 21, 8, 4));
+    shape(c, '#ee86bd', poly(16, 0, 6, -3, 0, -2, 0, 2, 6, 3));
+    for (const x of [-18, -11]) {
+      dot(c, x, -2, 1.8, '#fff');
+    }
+  },
   boat(c) {
     // the player: waterline at y=0
     shape(c, '#f3ead2', box(-9, -15, 15, 9, 1.5));

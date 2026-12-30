@@ -1,27 +1,37 @@
 import { TAU, clamp, pick, randomBetween } from '../../shared/math.js';
 import { createArcade } from '../../shared/arcade.js';
 import { createRoute, pointAlong } from '../../shared/routes.js';
+import { BOSSES } from './bosses.js';
 import { ART, CELL, INK, dot, poly, shape } from './sprites.js';
 
 const ENEMY_TYPES = {
   sliver: { points: 40, colour: '#ff9fc4', health: 1, radius: 10, speed: 112 },
   drill: { points: 60, colour: '#8fe9ff', health: 1, radius: 10, speed: 185 },
   prism: { points: 80, colour: '#c4ffb8', health: 1, radius: 11, speed: 66 },
+  seed: { points: 70, colour: '#ffd27a', health: 1, radius: 11, speed: 84 },
+  mirror: { points: 150, colour: '#dfe9ff', health: 2, radius: 11, speed: 90 },
   geode: { points: 200, colour: '#b794ff', health: 3, radius: 13 },
 };
 
 /** Each cluster flies in as a line and then closes into its own turning ring. */
 const CLUSTERS = [
-  { kind: 'sliver', column: 0, row: 0 },
-  { kind: 'drill', column: 1, row: 0 },
-  { kind: 'prism', column: 1, row: 1 },
-  { kind: 'sliver', column: 0, row: 1 },
+  { column: 0, row: 0 },
+  { column: 1, row: 0 },
+  { column: 1, row: 1 },
+  { column: 0, row: 1 },
+];
+const LINE_UPS = [
+  ['sliver', 'drill', 'prism', 'sliver'],
+  ['seed', 'sliver', 'drill', 'prism'],
+  ['mirror', 'seed', 'sliver', 'drill'],
+  ['prism', 'mirror', 'seed', 'seed'],
+  ['drill', 'mirror', 'mirror', 'prism'],
 ];
 const RING_SIZE = 5;
 const RING_RADIUS = 21;
 const MAX_CHIMES = 3;
 const MAX_JUMP = 66;
-const BOSS_EVERY = 4;
+const BOSS_EVERY = 3;
 
 // Entry routes in screen fractions, mirrored for the clusters on the right.
 const ENTRY_ROUTES = [
@@ -59,11 +69,11 @@ let player = { x: 110, y: 280 };
 let enemies = [];
 let arrivals = [];
 let clusters = [];
-let queen = null;
 let shots = [];
 let sparks = [];
 let beams = [];
 let arcs = [];
+let offspring = [];
 let chimes = 0;
 let cooldown = 0;
 let diveIn = 2;
@@ -84,6 +94,8 @@ const arcade = createArcade({
     { sprite: 'sliver', name: 'Astilla', points: 40 },
     { sprite: 'drill', name: 'Broca', points: 60 },
     { sprite: 'prism', name: 'Prisma', points: 80 },
+    { sprite: 'seed', name: 'Semilla', points: 70 },
+    { sprite: 'mirror', name: 'Espejo', points: 150 },
     { sprite: 'geode', name: 'Geoda', points: 200 },
   ],
   texts: {
@@ -98,6 +110,18 @@ const arcade = createArcade({
 
 const { audio } = arcade;
 const difficulty = () => 1 + Math.min(arcade.level - 1, 14) * 0.05;
+
+const fight = arcade.createFight({
+  player: () => player,
+  pace: difficulty,
+  shoot: (x, y, angle, speed) => {
+    if (sparks.length < 34) {
+      sparks.push({ x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed });
+    }
+  },
+  hurt: () => hit(),
+  onDefeat: () => (sparks = []),
+});
 
 /* ---------- Swarms ---------- */
 
@@ -124,25 +148,27 @@ function formationPosition({ kind, cluster, index }) {
 }
 
 function startSwarm() {
-  const { level, width } = arcade;
+  const { level } = arcade;
   enemies = [];
   arrivals = [];
   shots = [];
   sparks = [];
   beams = [];
-  queen = null;
+  fight.clear();
   diveIn = 2.4;
   beamIn = 2.5;
   clusters = CLUSTERS.map(() => ({ remaining: RING_SIZE, hasFormed: false }));
   if (level % BOSS_EVERY === 0) {
-    const health = 16 + Math.floor(level / BOSS_EVERY) * 6;
-    queen = { x: width / 2, y: -50, clock: 0, health, maxHealth: health, flash: 0, volley: 3 };
-    arcade.showBanner('La Geoda Madre', 'Dispara cuando se abra');
+    const boss = BOSSES[(level / BOSS_EVERY - 1) % BOSSES.length];
+    fight.start(boss, Math.floor((level - 1) / (BOSS_EVERY * BOSSES.length)));
+    arcade.showBanner(boss.name, boss.hint, 2.4);
     return;
   }
   arcade.showBanner(`Enjambre ${level}`, level === 1 ? 'Rompe cada grupo antes de que cierre su anillo' : '', 2.2);
   let delay = 1.6;
-  CLUSTERS.forEach(({ kind, column }, cluster) => {
+  const lineUp = LINE_UPS[(level - 1 - Math.floor(level / BOSS_EVERY)) % LINE_UPS.length];
+  CLUSTERS.forEach(({ column }, cluster) => {
+    const kind = lineUp[cluster];
     const route = ENTRY_ROUTES[(cluster + level - 1) % ENTRY_ROUTES.length];
     for (let index = 0; index < RING_SIZE; index++) {
       arrivals.push({ delay: delay + index * 0.19, kind, cluster, index, route, isMirrored: column === 1 });
@@ -200,10 +226,10 @@ function resize(scaleX, scaleY) {
 /* ---------- Combat ---------- */
 
 function shoot() {
-  if (cooldown > 0 || shots.length >= 4) {
+  if (cooldown > 0 || shots.length >= 5) {
     return;
   }
-  cooldown = 0.21;
+  cooldown = 0.2;
   shots.push({ x: player.x, y: player.y - 16 });
   audio.tone(1050, 520, 0.08, 'triangle', 0.05);
 }
@@ -231,6 +257,9 @@ function shatter(enemy) {
   arcade.burst(enemy.x, enemy.y, colour, 12);
   audio.tone(randomBetween(1300, 1700), 700, 0.18, 'sine', 0.06);
   audio.noise(0.14, 3200);
+  if (enemy.kind === 'seed') {
+    release(enemy);
+  }
   const cluster = clusters[enemy.cluster];
   if (cluster && --cluster.remaining === 0 && !cluster.hasFormed) {
     chimes = Math.min(MAX_CHIMES, chimes + 1);
@@ -238,6 +267,26 @@ function shatter(enemy) {
     arcade.label('¡Resonancia!', enemy.x, enemy.y);
     audio.tone(784, 1568, 0.4);
   }
+}
+
+/** A broken seed lets two slivers go, already diving. */
+function release({ x, y }) {
+  for (const side of [-1, 1]) {
+    const sliver = { kind: 'sliver', cluster: -1, index: 0, health: 1, angle: 0, flash: 0, isGuest: true };
+    Object.assign(sliver, { x: clamp(x + side * 12, 14, arcade.width - 14), y });
+    startDive(sliver);
+    offspring.push(sliver);
+  }
+}
+
+/** Mirrors turn their back now and then: only then can they be broken. */
+const isMirrorClosed = ({ kind, index, state }) =>
+  kind === 'mirror' && state !== 'diving' && (arcade.time + index * 0.5) % 3.2 < 1.5;
+
+function reflect(enemy) {
+  audio.tone(2100, 1900, 0.06, 'sine', 0.05);
+  arcade.burst(enemy.x, enemy.y + 8, '#dfe9ff', 3, 40);
+  sparks.push({ x: enemy.x, y: enemy.y + 12, vx: 0, vy: 92 * difficulty() });
 }
 
 function damage(enemy) {
@@ -278,6 +327,7 @@ function hit() {
   if (arcade.hitPlayer(player.x, player.y, '#ffd84a')) {
     sparks = [];
     beams = [];
+    fight.clearHazards();
   }
 }
 
@@ -295,6 +345,11 @@ function startDive(enemy) {
       [inside(target + side * 22), height * 0.78],
     ],
     drill: [[(enemy.x + target) / 2, (enemy.y + height) / 2]],
+    seed: [[inside(enemy.x + side * 26), height * 0.45]],
+    mirror: [
+      [inside(width - enemy.x), height * 0.5],
+      [inside(enemy.x), height * 0.76],
+    ],
     prism: [
       [inside(enemy.x + side * 20), height * 0.52],
       [inside(target - side * 20), height * 0.74],
@@ -376,7 +431,7 @@ function updateEnemies(dt) {
 }
 
 function planAttacks(dt) {
-  if (queen || arrivals.length || !arcade.isAlive()) {
+  if (fight.boss || arrivals.length || !arcade.isAlive()) {
     return;
   }
   diveIn -= dt;
@@ -394,82 +449,6 @@ function planAttacks(dt) {
     beamIn = randomBetween(2.6, 4.2) / difficulty();
     castBeam(pick(geodes));
   }
-}
-
-/* ---------- Queen ---------- */
-
-const SHIELDS = 6;
-const isQueenOpen = () => queen.clock % 5 > 2.2;
-
-function shieldPositions() {
-  const reach = isQueenOpen() ? 50 : 34;
-  queen.reach = (queen.reach ?? reach) + (reach - (queen.reach ?? reach)) * 0.12;
-  return Array.from({ length: SHIELDS }, (_, i) => {
-    const angle = queen.clock * 0.9 + (i * TAU) / SHIELDS;
-    return [queen.x + Math.cos(angle) * queen.reach, queen.y + Math.sin(angle) * queen.reach * 0.72, angle];
-  });
-}
-
-function updateQueen(dt) {
-  const { width, isLandscape } = arcade;
-  queen.clock += dt;
-  queen.flash -= dt;
-  queen.x = width / 2 + Math.sin(queen.clock * 0.5) * (width / 2 - 64);
-  queen.y += ((isLandscape ? 54 : 84) - queen.y) * Math.min(1, dt * 1.4);
-  queen.shields = shieldPositions();
-  queen.volley -= dt;
-  if (queen.volley > 0 || !arcade.isAlive()) {
-    return;
-  }
-  queen.volley = 1.5 / difficulty();
-  if (isQueenOpen()) {
-    [-0.3, 0, 0.3].forEach((spread) => fireSpark(queen.x, queen.y + 14, spread));
-    return;
-  }
-  castBeam(queen);
-  if (enemies.length < 3) {
-    const { x, y } = queen;
-    const guest = { kind: 'sliver', cluster: -1, index: 0, health: 1, angle: 0, flash: 0, isGuest: true, x, y };
-    startDive(guest);
-    enemies.push(guest);
-  }
-}
-
-function shatterQueen() {
-  const { x, y } = queen;
-  queen = null;
-  sparks = [];
-  beams = [];
-  enemies.forEach(shatter);
-  arcade.addScore(3000, x, y);
-  for (let i = 0; i < 7; i++) {
-    arcade.burst(x + randomBetween(-34, 34), y + randomBetween(-24, 24), pick(['#b794ff', '#ffd84a']), 16, 135);
-  }
-  arcade.shake(0.5);
-  audio.noise(1.2, 1800);
-}
-
-/** Returns true when the shot is spent. */
-function hitQueen({ x, y }) {
-  if (queen.shields?.some(([shieldX, shieldY]) => Math.hypot(x - shieldX, y - shieldY) < 9)) {
-    arcade.burst(x, y, '#b794ff', 3, 40);
-    return true;
-  }
-  if (Math.hypot(x - queen.x, y - queen.y) > 21) {
-    return false;
-  }
-  if (!isQueenOpen()) {
-    audio.tone(300, 240, 0.06, 'triangle', 0.04);
-    return true;
-  }
-  queen.health -= chimes > 0 ? 4 : 1;
-  chimes = Math.max(0, chimes - 1);
-  queen.flash = 0.1;
-  audio.tone(620, 440, 0.08);
-  if (queen.health <= 0) {
-    shatterQueen();
-  }
-  return true;
 }
 
 /* ---------- Simulation ---------- */
@@ -496,6 +475,10 @@ function updateShots(dt) {
       const target = enemies.find(
         ({ kind, isGone, x, y }) => !isGone && Math.hypot(x - shot.x, y - shot.y) < ENEMY_TYPES[kind].radius + 1,
       );
+      if (target && isMirrorClosed(target) && chimes <= 0) {
+        reflect(target);
+        return false;
+      }
       if (target) {
         if (chimes > 0) {
           resonate(target);
@@ -504,7 +487,8 @@ function updateShots(dt) {
         }
         return false;
       }
-      if (queen && hitQueen(shot)) {
+      if (fight.hit(shot, chimes > 0 && fight.boss ? 3 : 1)) {
+        chimes = Math.max(0, chimes - (fight.boss ? 1 : 0));
         return false;
       }
     }
@@ -524,7 +508,7 @@ function updateHazards(dt) {
     spark.x += spark.vx * dt;
     spark.y += spark.vy * dt;
     isHit ||= Math.hypot(spark.x - player.x, spark.y - player.y) < 8.5;
-    return spark.y < arcade.height + 8;
+    return spark.y > -8 && spark.y < arcade.height + 8 && spark.x > -8 && spark.x < arcade.width + 8;
   });
   beams = beams.filter((beam) => {
     if (beam.source.isGone) {
@@ -578,12 +562,11 @@ function update(dt) {
   });
   updateEnemies(dt);
   planAttacks(dt);
-  if (queen) {
-    updateQueen(dt);
-  }
+  fight.update(dt);
   updateHazards(dt);
-  enemies = enemies.filter(({ isGone }) => !isGone);
-  if (!enemies.length && !arrivals.length && !queen && arcade.isAlive()) {
+  enemies = [...enemies.filter(({ isGone }) => !isGone), ...offspring];
+  offspring = [];
+  if (!enemies.length && !arrivals.length && !fight.boss && arcade.isAlive()) {
     finishSwarm();
   }
 }
@@ -664,31 +647,6 @@ function drawBeams() {
   }
 }
 
-function drawQueen() {
-  const { ctx } = arcade;
-  const { x, y, flash, clock, health, maxHealth, shields = [] } = queen;
-  const isOpen = isQueenOpen();
-  const petals = Array.from({ length: 14 }, (_, i) => {
-    const angle = (i * TAU) / 14 + clock * 0.25;
-    const radius = i % 2 ? 17 : 27;
-    return [x + Math.cos(angle) * radius, y + Math.sin(angle) * radius];
-  });
-  shape(ctx, flash > 0 ? '#fff' : '#5a37b8', poly(...petals.flat()));
-  petals.forEach((petal, i) => {
-    if (i % 2 === 0) {
-      shape(ctx, '#8a5df0', poly(x, y, ...petals.at(i - 1), ...petal));
-    }
-  });
-  dot(ctx, x, y, 14, '#29234f');
-  dot(ctx, x, y, isOpen ? 10 + Math.sin(clock * 8) : 3.5, isOpen ? '#ffd84a' : '#b794ff');
-  dot(ctx, x, y, isOpen ? 5 : 1.5, '#fff');
-  shields.forEach(([shieldX, shieldY, angle]) => arcade.sprite('shield', shieldX, shieldY, { angle }));
-  ctx.fillStyle = '#29234f';
-  ctx.fillRect(arcade.width / 2 - 45, 8, 90, 4);
-  ctx.fillStyle = '#ffd84a';
-  ctx.fillRect(arcade.width / 2 - 45, 8, (90 * health) / maxHealth, 4);
-}
-
 function draw() {
   const { ctx, time, mode, height } = arcade;
   drawBackdrop();
@@ -697,12 +655,11 @@ function draw() {
   }
   drawRings();
   drawBeams();
-  if (queen) {
-    drawQueen();
-  }
-  for (const { kind, index, x, y, angle, flash, wait } of enemies) {
+  fight.draw();
+  for (const { kind, index, state, x, y, angle, flash, wait } of enemies) {
     const shiver = wait > 0 ? Math.sin(time * 60) : 0;
-    arcade.sprite(kind, x + shiver, y, { frame: time * 4 + index, angle, flash: flash > 0 });
+    const frame = kind === 'mirror' ? Number(isMirrorClosed({ kind, index, state })) : time * 4 + index;
+    arcade.sprite(kind, x + shiver, y, { frame, angle, flash: flash > 0 });
   }
   for (const { from, to, life } of arcs) {
     ctx.globalAlpha = Math.min(1, life * 4);

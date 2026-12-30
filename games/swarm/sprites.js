@@ -41,6 +41,25 @@ export const ART = {
     facets(ctx, '#eaffe2', '#7fe08f', [0, -7, -6, -1, 0, 6]);
     core(ctx, -0.5 - lift, 2.8);
   },
+  seed(ctx, frame) {
+    const swell = frame ? 1 : 0;
+    facets(ctx, '#ffd27a', '#c7793a', [0, -10 - swell, -9 - swell, -5, -9 - swell, 5, 0, 11 + swell]);
+    for (const side of [-1, 1]) {
+      shape(ctx, '#ff9fc4', poly(side * 2, -5, side * 6, 0, side * 2, 6));
+    }
+    shape(ctx, null, (c) => (c.moveTo(0, -10), c.lineTo(0, 11)), 1.6, '#fff0c2');
+  },
+  mirror(ctx, frame) {
+    // frame 1: shutter closed, shots bounce back
+    facets(ctx, '#a9b8e8', '#6276b8', [0, -11, -11, -4, -8, 9, 0, 11]);
+    if (frame) {
+      facets(ctx, '#ffffff', '#dfe9ff', [0, -6, -9, 0, -7, 8, 0, 10]);
+      shape(ctx, null, (c) => (c.moveTo(-6, 3), c.lineTo(-1, -3)), 1.6, '#a9b8e8');
+    } else {
+      dot(ctx, 0, 2, 5, INK);
+      dot(ctx, 0, 2, 3, '#ffd84a');
+    }
+  },
   geode(ctx, frame) {
     facets(ctx, '#7d7796', '#4d4868', [0, -14, -9, -12, -15, -3, -12, 9, -3, 14, 0, 13]);
     facets(ctx, '#d6c2ff', '#8a5df0', [0, -9, -7, -5, -8, 4, 0, 9]);

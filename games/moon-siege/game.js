@@ -2,6 +2,8 @@ import { TAU, clamp, pick, randomBetween } from '../../shared/math.js';
 import { createAudio, vibrate } from '../../shared/audio.js';
 import { bindControls, releaseAll } from '../../shared/controls.js';
 import { loadHighScore, saveHighScore } from '../../shared/high-score.js';
+import { createBossFight } from '../../shared/boss-fight.js';
+import { BOSSES } from './bosses.js';
 import { ART, INK, shape, dot } from './sprites.js';
 
 const byId = (i) => document.getElementById(i),
@@ -64,7 +66,26 @@ const ENEMY_TYPES = [
     p: 15,
     c: '#f2b632',
   },
+  {
+    k: 'guard',
+    n: 'Blindada',
+    p: 60,
+    c: '#7fb0d8',
+  },
+  {
+    k: 'hopper',
+    n: 'Saltarina',
+    p: 70,
+    c: '#ff8f70',
+  },
 ];
+
+// Every fourth wave is a boss. Guards and hoppers join the ranks little by little.
+const GUARD = 3,
+  HOPPER = 4,
+  BOSS_EVERY = 4,
+  isBossWave = () => level % BOSS_EVERY === 0,
+  difficulty = () => 1 + Math.min(level - 1, 12) * 0.03;
 
 for (const t of ENEMY_TYPES) {
   const e = document.createElement('figure');
@@ -240,9 +261,49 @@ function chipRock(x, y, r) {
   }
 }
 
+const fight = createBossFight({
+  ctx,
+  view: () => ({ width, height, isLandscape }),
+  player: () => ({ x: playerX, y: playerY() }),
+  pace: () => difficulty(),
+  isAlive: () => mode === 'play' && respawnTimer <= 0 && introTimer <= 0,
+  shoot: (x, y, angle, speed) => fireBolt(x, y, Math.cos(angle) * speed, Math.sin(angle) * speed),
+  hurt: () => hitPlayer(),
+  score: (points, x, y) => addScore(points, x, y),
+  burst: (x, y, colour, count) => spawnParticles(x, y, count, colour),
+  shake: (seconds) => (shakeTimer = reducedMotion ? 0 : seconds),
+  tone: (...args) => tone(...args),
+  noise: (...args) => noise(...args),
+  onDefeat: () => {
+    enemies = [];
+    bombs = [];
+    vibrate(200);
+  },
+});
+
+function fireBolt(x, y, vx, vy) {
+  if (bombs.length < 26) {
+    bombs.push({ x, y, vx, v: vy });
+  }
+}
+
+/** Turns some of the ranks into guards and hoppers, more of them with every wave. */
+function promote(formation) {
+  const special = Math.min(8, level - 1);
+  formation
+    .filter((f, i) => (i * 7) % formation.length < special)
+    .forEach((f, i) => {
+      f.t = i % 2 ? HOPPER : GUARD;
+      f.hp = f.t === GUARD ? 2 : 1;
+      f.wait = randomBetween(4, 12);
+    });
+  return formation;
+}
+
 function startWave() {
-  const s = SHAPES[(level - 1) % 5];
-  enemies = formationSlots().filter((f) => s.f(f.u, f.v));
+  const s = SHAPES[(level - 1 - Math.floor(level / BOSS_EVERY)) % SHAPES.length];
+  fight.clear();
+  enemies = isBossWave() ? [] : promote(formationSlots().filter((f) => s.f(f.u, f.v)));
   shots = [];
   bombs = [];
   courier = null;
@@ -254,6 +315,11 @@ function startWave() {
   bombTimer = 1;
   rocks = [0, 1, 2].map(createRock);
   banner = ['Oleada ' + level, s.n];
+  if (isBossWave()) {
+    const definition = BOSSES[(level / BOSS_EVERY - 1) % BOSSES.length];
+    fight.start(definition, Math.floor((level - 1) / (BOSS_EVERY * BOSSES.length)));
+    banner = [definition.name, definition.hint];
+  }
 }
 
 function startGame() {
@@ -358,6 +424,8 @@ function hitPlayer() {
   spawnParticles(playerX, playerY(), 34, '#cfd8de', 110);
   bombs = [];
   shots = [];
+  fight.clearHazards();
+  enemies = enemies.filter((f) => !f.hop);
   powerTimer = 0;
   respawnTimer = 1.6;
 }
@@ -376,6 +444,41 @@ function shoot() {
     }),
   );
   tone(980, 240, 0.13, 'square', 0.035);
+}
+
+/** Hoppers leave the ranks and come down in three jumps, always towards the rover. */
+function updateHoppers(dt) {
+  for (const f of enemies) {
+    if (f.t !== HOPPER) {
+      continue;
+    }
+    if (!f.hop) {
+      f.wait -= dt;
+      if (f.wait <= 0 && introTimer <= 0 && enemies.filter((e) => e.hop).length < 2) {
+        f.hop = { x: f.x, y: f.y, to: clamp(playerX, 14, width - 14), time: 0 };
+        tone(300, 700, 0.2, 'triangle', 0.05);
+      }
+      continue;
+    }
+    const { hop } = f;
+    hop.time += dt * 1.15;
+    f.p = hop.time > 0.5 ? 1 : 0;
+    f.x = hop.x + clamp(hop.to - hop.x, -58, 58) * hop.time;
+    f.y = hop.y + 74 * hop.time - Math.sin(hop.time * Math.PI) * 26;
+    if (hop.time >= 1) {
+      f.hop = { x: f.x, y: f.y, to: clamp(playerX, 14, width - 14), time: 0 };
+      tone(180, 320, 0.12, 'triangle', 0.05);
+    }
+    if (chipRock(f.x, f.y + 6, 5) || f.y > height) {
+      f.gone = true;
+      spawnParticles(f.x, f.y, 10, '#ff8f70');
+    } else if (invulnerableFor <= 0 && Math.abs(f.x - playerX) < 16 && Math.abs(f.y - playerY()) < 13) {
+      f.gone = true;
+      hitPlayer();
+      break;
+    }
+  }
+  enemies = enemies.filter((f) => !f.gone);
 }
 
 function update(dt) {
@@ -430,13 +533,22 @@ function update(dt) {
     stepTimer -= dt;
     bombTimer -= dt;
   }
-  if (stepTimer <= 0 && enemies.length) {
-    const rows = [...new Set(enemies.map((f) => f.r))].sort((a, b) => b - a);
+  const ranks = enemies.filter((f) => !f.hop);
+  updateHoppers(dt);
+  if (respawnTimer > 0) {
+    return;
+  }
+  fight.update(dt);
+  if (respawnTimer > 0) {
+    return;
+  }
+  if (stepTimer <= 0 && ranks.length) {
+    const rows = [...new Set(ranks.map((f) => f.r))].sort((a, b) => b - a);
     if (marchRow >= rows.length) {
       marchRow = 0;
-      if (enemies.some((f) => (marchDirection > 0 ? f.x > width - 14 : f.x < 14))) {
+      if (ranks.some((f) => (marchDirection > 0 ? f.x > width - 14 : f.x < 14))) {
         marchDirection = -marchDirection;
-        enemies.forEach((f) => (f.y += 7));
+        ranks.forEach((f) => (f.y += 7));
       }
     }
     if (marchRow === 0) {
@@ -448,13 +560,13 @@ function update(dt) {
     if (stepTimer < 0) {
       stepTimer = 0;
     }
-    for (const f of enemies) {
+    for (const f of ranks) {
       if (f.r === r) {
         f.x += marchDirection * 3;
         f.p ^= 1;
       }
     }
-    for (const f of enemies) {
+    for (const f of ranks) {
       if (f.y + 7 > rockY()) {
         for (let a = -6; a <= 6; a += 3) {
           chipRock(f.x + a, f.y + 6, 3);
@@ -483,6 +595,7 @@ function update(dt) {
   }
   bombs = bombs.filter((b) => {
     b.y += b.v * dt;
+    b.x += (b.vx ?? 0) * dt;
     if (b.y > height - (isLandscape ? 14 : 19)) {
       spawnParticles(b.x, b.y, 4, '#ff7a1f', 30);
       return false;
@@ -511,12 +624,22 @@ function update(dt) {
       }
       const i = enemies.findIndex((f) => Math.abs(f.x - s.x) < 9.5 && Math.abs(f.y - s.y) < 8.5);
       if (i >= 0) {
-        const f = enemies.splice(i, 1)[0],
-          t = ENEMY_TYPES[f.t];
+        const f = enemies[i];
+        if (f.hp > 1) {
+          f.hp--;
+          spawnParticles(f.x, f.y, 5, '#dfe9ff', 45);
+          tone(900, 700, 0.06, 'square', 0.03);
+          return false;
+        }
+        enemies.splice(i, 1);
+        const t = ENEMY_TYPES[f.t];
         addScore(t.p);
         spawnParticles(f.x, f.y, 11, t.c);
         noise(0.18, 1200);
         vibrate(12);
+        return false;
+      }
+      if (fight.hit(s)) {
         return false;
       }
       const j = bombs.findIndex((b) => Math.abs(b.x - s.x) < 4.5 && Math.abs(b.y - s.y) < 7);
@@ -574,12 +697,12 @@ function update(dt) {
       powerCell = null;
     }
   }
-  if (!enemies.length) {
+  if (!enemies.length && !fight.boss) {
     intermissionTimer = 2.1;
     bombs = [];
     shots = [];
     const n = 100 + 50 * level;
-    banner = ['Oleada rechazada', '+' + n + ' puntos'];
+    banner = [isBossWave() ? '¡Jefe derribado!' : 'Oleada rechazada', '+' + n + ' puntos'];
     addScore(n);
     [294, 370, 440].forEach((f, i) => tone(f, f, 0.18, 'square', 0.045, i * 0.11));
   }
@@ -659,8 +782,9 @@ function draw() {
   if (mode !== 'title') {
     rocks.forEach((o, i) => ctx.drawImage(o.c, rockX(i), rockY(), ROCK_WIDTH, ROCK_HEIGHT));
     for (const f of enemies) {
-      drawSprite(ENEMY_TYPES[f.t].k, f.p, f.x, f.y);
+      drawSprite(ENEMY_TYPES[f.t].k, f.t === GUARD ? Number(f.hp < 2) : f.p, f.x, f.y);
     }
+    fight.draw();
     if (courier) {
       drawSprite('courier', (time * 9) & 1, courier.x, 12, courier.d);
     }

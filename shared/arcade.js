@@ -1,5 +1,6 @@
 import { TAU, clamp, randomBetween } from './math.js';
 import { createAudio, vibrate } from './audio.js';
+import { createBossFight } from './boss-fight.js';
 import { bindControls, releaseAll } from './controls.js';
 import { loadHighScore, saveHighScore } from './high-score.js';
 
@@ -387,6 +388,25 @@ export function createArcade({ name, art, cell, ink, font, sound, bestiary, text
     setMode('play');
     texts.fanfare.forEach((note, i) => audio.tone(note, note, 0.2, undefined, 0.08, i * 0.1));
   }
+
+  /** Connects a boss fight to this game. */
+  arcade.createFight = ({ player, pace, shoot, hurt, onDefeat }) =>
+    createBossFight({
+      ctx,
+      player,
+      pace,
+      shoot,
+      hurt,
+      onDefeat,
+      view: () => arcade,
+      isAlive: arcade.isAlive,
+      score: arcade.addScore,
+      burst: arcade.burst,
+      shake: arcade.shake,
+      push: (dx) => hooks.move(dx, 0),
+      tone: audio.tone,
+      noise: audio.noise,
+    });
 
   arcade.run = () => {
     for (const { sprite, name: label, points } of bestiary) {

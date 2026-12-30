@@ -2,7 +2,9 @@ import { TAU, clamp, randomBetween } from '../../shared/math.js';
 import { createAudio, vibrate } from '../../shared/audio.js';
 import { bindActionButton, bindControls, releaseAll } from '../../shared/controls.js';
 import { loadHighScore, saveHighScore } from '../../shared/high-score.js';
-import { ART, INK, SIZE, shape, dot, poly } from './sprites.js';
+import { createBossFight } from '../../shared/boss-fight.js';
+import { ART, SIZE, shape, dot } from './sprites.js';
+import { BOSSES } from './bosses.js';
 
 const byId = (i) => document.getElementById(i),
   canvas = byId('screen'),
@@ -54,7 +56,9 @@ function drawSprite(n, f, x, y, a = 0, flip = 1) {
 for (const [n, t] of [
   ['fighter', 'Caza<br>30 pts'],
   ['probe', 'Sonda<br>50 pts'],
-  ['crystal', 'Cristal<br>40, 60 y 100'],
+  ['crystal', 'Cristal<br>40 a 100'],
+  ['lancer', 'Lancero<br>90 pts'],
+  ['ram', 'Embestidor<br>80 pts'],
 ]) {
   const e = document.createElement('figure');
   e.innerHTML = t;
@@ -91,7 +95,6 @@ let enemies = [],
   powerCells = [],
   particles = [],
   floatingTexts = [],
-  boss = null,
   playerX = width / 2,
   cooldown = 0,
   invulnerableFor = 0,
@@ -112,10 +115,33 @@ const held = {
     fire: 0,
   },
   playerY = () => height - 36,
-  cycle = () => ((level - 1) / 5) | 0,
+  cycle = () => ((level - 1) / 3) | 0,
   difficulty = () => 1 + Math.min(level - 1, 14) * 0.05;
 
-const WAVE_NAMES = ['Cazas', 'Sondas', 'Cristales', 'Escolta', 'Estación Vórtice'];
+// Every third sector is a boss, and the three bosses take turns.
+const SECTORS = ['Cazas', 'Sondas', '', 'Cristales', 'Lanceros', '', 'Escolta', 'Asalto', ''],
+  sector = () => (level - 1) % SECTORS.length,
+  isBossSector = () => level % 3 === 0;
+
+const fight = createBossFight({
+  ctx,
+  view: () => ({ width, height, isLandscape }),
+  player: () => ({ x: playerX, y: playerY() }),
+  pace: () => difficulty(),
+  isAlive: () => mode === 'play' && respawnTimer <= 0 && introTimer <= 0,
+  shoot: (x, y, angle, speed) => fireAt(x, y, Math.cos(angle) * speed, Math.sin(angle) * speed),
+  hurt: () => hitPlayer(),
+  score: (points, x, y) => addScore(points, x, y),
+  burst: (x, y, colour, count) => spawnParticles(x, y, count, 95, colour),
+  shake: (seconds) => (shakeTimer = reducedMotion ? 0 : seconds),
+  tone: (...args) => tone(...args),
+  noise: (...args) => noise(...args),
+  onDefeat: () => {
+    enemies = [];
+    enemyShots = [];
+    vibrate(200);
+  },
+});
 
 const COLS = 4,
   createFighter = (i) => ({
@@ -151,7 +177,30 @@ const createProbe = (i) => ({
   a: 0,
 });
 
-const crystalCeiling = () => ((level - 1) % 5 === 3 ? (isLandscape ? 88 : 112) : 42);
+/** Lancers glide in a loose row and burn a whole column after a warning. */
+const createLancer = (i, n) => ({
+  k: 'lancer',
+  i,
+  n,
+  x: (width * (i + 0.5)) / n,
+  y: -24,
+  hp: 2,
+  p: 90,
+  wait: 2.4 + i * 1.3,
+});
+
+/** Rams line up with the player, stop for an instant and then drop. */
+const createRam = (i) => ({
+  k: 'ram',
+  i,
+  x: width * (0.2 + 0.3 * (i % 3)),
+  y: -30 - i * 34,
+  hp: 2,
+  p: 80,
+  wait: 2 + i * 1.5,
+});
+
+const crystalCeiling = () => (sector() === 6 ? (isLandscape ? 88 : 112) : 42);
 
 // crystal ceiling: below the fighters when there are any
 function startWave() {
@@ -159,13 +208,19 @@ function startWave() {
   shots = [];
   enemyShots = [];
   powerCells = [];
-  boss = null;
+  fight.clear();
   introTimer = 1.7;
   attackTimer = 2.6;
   trainPosition = -20;
-  const s = (level - 1) % 5,
-    c = cycle();
-  banner = ['Sector ' + level, WAVE_NAMES[s]];
+  const s = sector(),
+    c = Math.floor((level - 1) / 9);
+  if (isBossSector()) {
+    const definition = BOSSES[(level / 3 - 1) % BOSSES.length];
+    fight.start(definition, c);
+    banner = [definition.name, definition.hint];
+    return;
+  }
+  banner = ['Sector ' + level, SECTORS[s]];
   const add = (n, f) => {
     for (let i = 0; i < n; i++) {
       enemies.push(f(i, n));
@@ -177,40 +232,19 @@ function startWave() {
   if (s === 1) {
     add(8 + Math.min(c, 2), createProbe);
   }
-  if (s === 2) {
+  if (s === 3) {
     add(2 + Math.min(c, 1), (i, n) => createCrystal(3, (width * (i + 0.5)) / n, -24, (i % 2 ? 1 : -1) * 22));
   }
-  if (s === 3) {
+  if (s === 4) {
+    add(4 + Math.min(c, 1), createLancer);
+  }
+  if (s === 6) {
     add(8, createFighter);
     add(1 + Math.min(c, 1), (i) => createCrystal(3, width * (0.3 + 0.4 * i), -24, 22));
   }
-  if (s === 4) {
-    boss = {
-      y: -80,
-      t: 0,
-      hour: 2.5,
-      n: 0,
-      open: 0,
-      hp: 12 + c * 4,
-      max: 12 + c * 4,
-      w: [
-        {
-          hp: 5 + c * 2,
-          f: 0,
-        },
-        {
-          hp: 5 + c * 2,
-          f: 0,
-        },
-      ],
-      pen: {
-        hp: 6 + c * 2,
-        f: 0,
-      },
-      f: 0,
-      wt: 1.5,
-      side: 0,
-    };
+  if (s === 7) {
+    add(8, createFighter);
+    add(3 + Math.min(c, 2), createRam);
   }
 }
 
@@ -291,7 +325,7 @@ function addScore(n, x, y) {
 
 const SPARK_COLOURS = ['#ff7a1f', '#ffd27a', '#fff0c2'];
 
-function spawnParticles(x, y, n, v = 85) {
+function spawnParticles(x, y, n, v = 85, colour = null) {
   for (let i = 0; i < n; i++) {
     const a = randomBetween(0, TAU),
       s = randomBetween(15, v);
@@ -302,7 +336,7 @@ function spawnParticles(x, y, n, v = 85) {
       vy: Math.sin(a) * s - 20,
       t: randomBetween(0.3, 0.8),
       a: randomBetween(0, 6),
-      c: SPARK_COLOURS[i % 5],
+      c: (i % 3 && colour) || SPARK_COLOURS[i % SPARK_COLOURS.length],
     });
   }
 }
@@ -323,7 +357,13 @@ function fireAtPlayer(x, y, v = 84) {
   fireAt(x, y, Math.sin(a) * v * difficulty(), Math.cos(a) * v * difficulty());
 }
 
-function destroyEnemy(e) {
+function destroyEnemy(e, force = false) {
+  if (!force && e.hp > 1) {
+    e.hp--;
+    e.flash = 0.1;
+    tone(500, 380, 0.07);
+    return;
+  }
   e.gone = 1;
   addScore(e.p * (e.s === 'dive' ? 2 : 1), e.s === 'dive' ? e.x : null, e.y);
   spawnParticles(e.x, e.y, 9, 60);
@@ -356,6 +396,7 @@ function hitPlayer() {
   spawnParticles(playerX, playerY(), 40, 130);
   enemyShots = [];
   shots = [];
+  fight.clearHazards();
   rapidFireTimer = 0;
   respawnTimer = 1.5;
 }
@@ -399,83 +440,6 @@ function trainPoint(s) {
     u = leg < n - 1 ? clamp((f - 0.84) / 0.16, 0, 1) : 0,
     d = leg % 2 ? -1 : 1;
   return [d < 0 ? 18 + L * (1 - f) : 18 + L * f, 40 + gap * (leg + u * u * (3 - 2 * u)), d];
-}
-
-function bossGeometry(b) {
-  const x = width / 2 + Math.sin(b.t * 0.5) * (width / 2 - 74),
-    a = Math.sin(b.t * 1.5) * 0.6;
-  return {
-    x,
-    y: b.y,
-    a,
-    wx: [x - 56, x + 56],
-    wy: [b.y + 8 + Math.sin(b.t * 1.3) * 7, b.y + 8 - Math.sin(b.t * 1.3) * 7],
-    bx: x + Math.sin(a) * 44,
-    by: b.y + 22 + Math.cos(a) * 44,
-  };
-}
-
-const isArmoured = (b) => b.w[0].hp > 0 || b.w[1].hp > 0 || b.pen.hp > 0;
-
-function hitBoss(s) {
-  const b = boss,
-    q = bossGeometry(b),
-    near = (x, y, r) => Math.hypot(s.x - x, s.y - y) < r;
-  const part = (p, x, y, r, pts) => {
-    if (p.hp <= 0 || !near(x, y, r)) {
-      return false;
-    }
-    p.hp--;
-    p.f = 0.1;
-    tone(500, 350, 0.07);
-    if (p.hp <= 0) {
-      addScore(pts, x, y);
-      spawnParticles(x, y, 20);
-      noise(0.4);
-    }
-    return true;
-  };
-  if (
-    part(b.w[0], q.wx[0], q.wy[0], 10, 300) ||
-    part(b.w[1], q.wx[1], q.wy[1], 10, 300) ||
-    part(b.pen, q.bx, q.by, 12, 500)
-  ) {
-    return true;
-  }
-  if (Math.abs(s.x - q.x) < 36 && s.y < q.y + 24 && s.y > q.y - 30) {
-    if (isArmoured(b)) {
-      particles.push({
-        x: s.x,
-        y: s.y,
-        vx: randomBetween(-40, 40),
-        vy: 30,
-        t: 0.3,
-        a: 0,
-        c: '#6fd3f2',
-      });
-      tone(1600, 1500, 0.04, 'square', 0.03);
-      return true;
-    }
-    if (near(q.x, q.y - 2, 24)) {
-      b.hp--;
-      b.f = 0.1;
-      tone(400, 250, 0.08);
-      if (b.hp <= 0) {
-        addScore(3000 + cycle() * 1000, q.x, q.y);
-        for (let i = 0; i < 5; i++) {
-          spawnParticles(q.x + randomBetween(-35, 35), q.y + randomBetween(-30, 30), 22, 150);
-        }
-        noise(1.2, 900);
-        vibrate(200);
-        shakeTimer = reducedMotion ? 0 : 0.6;
-        enemies.forEach((e) => spawnParticles(e.x, e.y, 8));
-        enemies = [];
-        enemyShots = [];
-        boss = null;
-      }
-    }
-    return true;
-  }
 }
 
 function update(dt) {
@@ -545,6 +509,7 @@ function update(dt) {
   trainPosition += 74 * h * dt;
   attackTimer -= dt;
   for (const e of enemies) {
+    e.flash = (e.flash ?? 0) - dt;
     if (e.k === 'fighter') {
       if (e.s === 'hold') {
         // rigid grid that sways as a whole, so nothing overlaps
@@ -577,6 +542,28 @@ function update(dt) {
       }
     } else if (e.k === 'probe') {
       [e.x, e.y, e.dir] = trainPoint(trainPosition - e.i * 36);
+    } else if (e.k === 'lancer') {
+      const target = (width * (e.i + 0.5)) / e.n + Math.sin(time * 0.7 + e.i) * (width / e.n) * 0.3;
+      e.x += (target - e.x) * Math.min(1, dt * 1.5);
+      e.y += (height * (e.i % 2 ? 0.26 : 0.14) - e.y) * Math.min(1, dt * 1.6);
+      e.wait -= dt;
+      if (e.wait <= 0 && respawnTimer <= 0) {
+        e.wait = randomBetween(3.4, 5) / h;
+        const x = e.x;
+        fight.act.beam([x, e.y + 14, x, height], { width: 11, warning: 1 });
+      }
+    } else if (e.k === 'ram') {
+      e.wait -= dt;
+      if (e.wait > 0.6) {
+        e.x += clamp(playerX - e.x, -46, 46) * dt;
+        e.y += (height * 0.36 - (e.i % 3) * 6 - e.y) * Math.min(1, dt * 1.8);
+      } else if (e.wait <= 0) {
+        e.y += 260 * h * dt;
+        if (e.y > height + 24) {
+          e.y = -30;
+          e.wait = randomBetween(2.4, 3.6);
+        }
+      }
     } else {
       if (e.by < crystalCeiling()) {
         e.by += 34 * dt;
@@ -598,9 +585,9 @@ function update(dt) {
       d = Math.hypot(e.x - playerX, e.y - playerY());
     if (respawnTimer <= 0) {
       if (shieldTimer > 0 && d < r + 17) {
-        destroyEnemy(e);
+        destroyEnemy(e, true);
       } else if (invulnerableFor <= 0 && shieldTimer <= 0 && d < r + 6) {
-        destroyEnemy(e);
+        destroyEnemy(e, true);
         hitPlayer();
       }
     }
@@ -625,13 +612,13 @@ function update(dt) {
     }
   }
   // attacks
-  if (attackTimer <= 0 && enemies.length && !boss && respawnTimer <= 0) {
+  if (attackTimer <= 0 && enemies.length && respawnTimer <= 0) {
     attackTimer = (randomBetween(1.1, 2.1) / h) * (enemies.length < 4 ? 0.75 : 1);
     const t =
         enemies.filter((e) => e.s === 'dive').length > cycle()
           ? []
           : enemies.filter((e) => e.k === 'fighter' && e.s === 'hold'),
-      v = enemies.filter((e) => e.y > 10 && e.y < height * 0.65 && e.k !== 'fighter');
+      v = enemies.filter((e) => e.y > 10 && e.y < height * 0.65 && (e.k === 'probe' || e.k === 'crystal'));
     if (t.length && (!v.length || Math.random() < 0.55)) {
       const e = t[(Math.random() * t.length) | 0];
       Object.assign(e, {
@@ -647,69 +634,14 @@ function update(dt) {
       fireAtPlayer(e.x, e.y + 8);
     }
   }
-  if (boss) {
-    const b = boss;
-    b.t += dt;
-    b.f -= dt;
-    b.pen.f -= dt;
-    b.w.forEach((w) => (w.f -= dt));
-    b.open -= dt;
-    b.y += ((isLandscape ? 42 : 54) - b.y) * Math.min(1, dt * 1.2);
-    const q = bossGeometry(b);
-    if (introTimer <= 0 && respawnTimer <= 0) {
-      b.wt -= dt;
-      if (b.wt <= 0) {
-        b.wt = 1.3 / h;
-        b.side ^= 1;
-        if (b.w[b.side].hp > 0) {
-          fireAt(q.wx[b.side], q.wy[b.side] + 12, 0, 85 * h);
-        }
-        if (!isArmoured(b)) {
-          fireAtPlayer(q.x, q.y + 20, 100);
-        }
-      }
-      b.hour -= dt;
-      if (b.hour <= 0) {
-        b.hour = 3.4 / h;
-        b.n++;
-        [0, 0.18].forEach((w) => tone(w ? 660 : 880, w ? 660 : 880, 0.25, 'sine', 0.1, w));
-        if (b.n % 2) {
-          for (let i = -2; i <= 2; i++) {
-            const a = i * 0.36;
-            fireAt(q.x, q.y + 18, Math.sin(a) * 80 * h, Math.cos(a) * 80 * h);
-          }
-        } else {
-          b.open = 1;
-          enemies.push({
-            ...createFighter(0),
-            s: 'dive',
-            guest: 1,
-            t: 0,
-            x: q.x,
-            y: q.y,
-            cx: q.x,
-            cy: q.y + 10,
-          });
-        }
-      }
-    }
-    if (
-      respawnTimer <= 0 &&
-      invulnerableFor <= 0 &&
-      shieldTimer <= 0 &&
-      b.pen.hp > 0 &&
-      Math.hypot(q.bx - playerX, q.by - playerY()) < 16
-    ) {
-      hitPlayer();
-    }
-  }
+  fight.update(dt);
   shots = shots.filter((s) => {
     for (let k = 0; k < 2; k++) {
       s.y -= 145 * dt;
       if (s.y < -6) {
         return false;
       }
-      if (boss && hitBoss(s)) {
+      if (fight.hit(s)) {
         return false;
       }
       const e = enemies.find(
@@ -767,11 +699,11 @@ function update(dt) {
     }
     return k.y < height + 8;
   });
-  if (!enemies.length && !boss && respawnTimer <= 0) {
+  if (!enemies.length && !fight.boss && respawnTimer <= 0) {
     intermissionTimer = 2.2;
     enemyShots = [];
-    const n = (level % 5 ? 200 : 1000) + 50 * level;
-    banner = [level % 5 ? 'Sector despejado' : '¡Estación destruida!', '+' + n + ' puntos'];
+    const n = (isBossSector() ? 1000 : 200) + 50 * level;
+    banner = [isBossSector() ? '¡Jefe destruido!' : 'Sector despejado', '+' + n + ' puntos'];
     addScore(n);
     [523, 659, 784].forEach((f, i) => tone(f, f, 0.2, 'triangle', 0.08, i * 0.1));
   }
@@ -822,101 +754,6 @@ function paintBackdrop() {
   c.restore();
 }
 
-function drawBoss(b) {
-  const q = bossGeometry(b),
-    { x, y } = q,
-    C = '#ff7a1f';
-  ctx.save();
-  for (const i of [0, 1]) {
-    // side turrets
-    const d = i ? 1 : -1,
-      X = q.wx[i],
-      Y = q.wy[i];
-    shape(
-      ctx,
-      null,
-      (c) => {
-        c.moveTo(x + d * 30, y);
-        c.lineTo(b.w[i].hp > 0 ? X : x + d * 40, b.w[i].hp > 0 ? Y : y + 3);
-      },
-      4,
-      '#56616c',
-    );
-    if (b.w[i].hp > 0) {
-      shape(ctx, b.w[i].f > 0 ? '#fff' : '#9aa7b2', (c) => c.roundRect(X - 8, Y - 10, 16, 18, 4));
-      shape(ctx, '#6d7a86', (c) => c.roundRect(X, Y - 10, 8, 18, 4));
-      shape(ctx, '#56616c', (c) => c.rect(X - 3, Y + 8, 6, 6));
-      dot(ctx, X, Y - 1, 3.5, C);
-    }
-  }
-  if (b.pen.hp > 0) {
-    shape(
-      ctx,
-      null,
-      (c) => {
-        c.moveTo(x, y + 20);
-        c.lineTo(q.bx, q.by);
-      },
-      4,
-      '#56616c',
-    );
-    dot(ctx, q.bx, q.by, 10.5, b.pen.f > 0 ? '#fff' : '#9aa7b2');
-    dot(ctx, q.bx, q.by, 6.5, INK);
-    dot(ctx, q.bx, q.by, 4, C);
-  }
-  shape(
-    ctx,
-    '#7d8a96',
-    poly(x - 22, y - 30, x + 22, y - 30, x + 37, y - 3, x + 22, y + 24, x - 22, y + 24, x - 37, y - 3),
-  );
-  shape(ctx, '#5a6671', poly(x + 4, y - 30, x + 22, y - 30, x + 37, y - 3, x + 22, y + 24, x + 4, y + 24));
-  shape(
-    ctx,
-    '#aab6c0',
-    poly(x - 22, y - 30, x + 22, y - 30, x + 19, y - 26, x - 20, y - 26, x - 33, y - 3, x - 37, y - 3),
-  );
-  for (const [a, e] of [
-    [-15, -22],
-    [15, -22],
-    [-27, -3],
-    [27, -3],
-    [-15, 17],
-    [15, 17],
-  ]) {
-    dot(ctx, x + a, y + e, 1.7, b.open > 0 ? '#fff' : C);
-  }
-  dot(ctx, x, y - 3, 18, INK);
-  if (isArmoured(b)) {
-    // shutter closed
-    for (let i = 0; i < 6; i++) {
-      const a = (i * TAU) / 6 + (reducedMotion ? 0 : time * 0.4);
-      shape(
-        ctx,
-        i % 2 ? '#46515b' : '#56616c',
-        (c) => {
-          c.moveTo(x, y - 3);
-          c.arc(x, y - 3, 16, a, a + TAU / 6);
-          c.closePath();
-        },
-        1,
-      );
-    }
-    dot(ctx, x, y - 3, 4.5, INK);
-    dot(ctx, x, y - 3, 2.2, C);
-  } else {
-    // core exposed
-    const k = reducedMotion ? 0 : Math.sin(time * 8);
-    dot(ctx, x, y - 3, 14 + k, b.f > 0 ? '#fff' : '#e23a2e');
-    dot(ctx, x, y - 3, 9 + k * 0.7, C);
-    dot(ctx, x, y - 3, 5, '#fff0c2');
-    ctx.fillStyle = '#323a45';
-    ctx.fillRect(x - 31, y + 30, 62, 4);
-    ctx.fillStyle = C;
-    ctx.fillRect(x - 31, y + 30, (62 * b.hp) / b.max, 4);
-  }
-  ctx.restore();
-}
-
 const DISPLAY_FONT = "'Russo One','Trebuchet MS',sans-serif";
 
 function drawBanner(s, y, z, c) {
@@ -940,16 +777,14 @@ function draw() {
     ctx.translate(randomBetween(-2, 2), randomBetween(-2, 2));
   }
   if (mode !== 'title') {
-    if (boss) {
-      drawBoss(boss);
-    }
+    fight.draw();
     const f = ((time * 8) % 2) | 0;
     for (const e of enemies) {
       e.k === 'probe'
         ? drawSprite('probe', (f + e.i) % 2, e.x, e.y)
         : e.k === 'crystal'
           ? drawSprite('crystal' + e.z, (time * 4 + e.ph) & 1, e.x, e.y)
-          : drawSprite('fighter', f, e.x, e.y, e.s === 'dive' ? -Math.cos(e.t * 3.2) * 0.5 : 0);
+          : drawSprite(e.k, e.flash > 0 ? 1 : f, e.x, e.y, e.s === 'dive' ? -Math.cos(e.t * 3.2) * 0.5 : 0);
     }
     for (const k of powerCells) {
       drawSprite('cell', 0, k.x, k.y);

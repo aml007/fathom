@@ -1,6 +1,7 @@
-import { TAU, clamp, pick, randomBetween } from '../../shared/math.js';
+import { TAU, clamp, randomBetween } from '../../shared/math.js';
 import { createArcade } from '../../shared/arcade.js';
-import { ART, CELL, INK, box, dot, poly, shape } from './sprites.js';
+import { BOSSES } from './bosses.js';
+import { ART, CELL, INK, box, dot, shape } from './sprites.js';
 
 const GRAZE_DISTANCE = 24;
 const FLARE_CHARGE = 8;
@@ -9,6 +10,8 @@ const SCROLL = 44;
 const ENEMY_TYPES = {
   shard: { points: 30, colour: '#8fd3f2', health: 1, radius: 9 },
   spool: { points: 60, colour: '#f0a868', health: 2, radius: 11 },
+  comet: { points: 80, colour: '#c08af5', health: 2, radius: 10 },
+  pylon: { points: 90, colour: '#7fe3f2', health: 3, radius: 10 },
   dish: { points: 120, colour: '#dfe7f2', health: 5, radius: 14 },
 };
 
@@ -22,7 +25,6 @@ let bullets = [];
 let enemies = [];
 let trusses = [];
 let lenses = [];
-let boss = null;
 let script = [];
 let clock = 0;
 let nextSectorIn = 0;
@@ -41,6 +43,8 @@ const arcade = createArcade({
   bestiary: [
     { sprite: 'shard', name: 'Esquirla', points: 30 },
     { sprite: 'spool', name: 'Bobina', points: 60 },
+    { sprite: 'comet', name: 'Cometa', points: 80 },
+    { sprite: 'pylon', name: 'Polo', points: 90 },
     { sprite: 'dish', name: 'Antena', points: 120 },
   ],
   texts: {
@@ -56,6 +60,22 @@ const arcade = createArcade({
 const { audio } = arcade;
 const difficulty = () => 1 + Math.min(arcade.level - 1, 12) * 0.06;
 
+const fight = arcade.createFight({
+  player: () => player,
+  pace: difficulty,
+  shoot: (x, y, angle, speed) => {
+    if (bullets.length < 40) {
+      bullets.push({ x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed });
+    }
+  },
+  hurt: () => hit(),
+  onDefeat: () => {
+    bullets = [];
+    nextSectorIn = 3;
+    arcade.showBanner('Cielo encendido', 'Sector completado', 2.4);
+  },
+});
+
 /* ---------- Sector script ---------- */
 
 function row(time, y, count = 5) {
@@ -65,7 +85,22 @@ function row(time, y, count = 5) {
 /** Heights are fractions of the screen. Every sector ends with the collector. */
 function writeScript(level) {
   const flip = level % 2 ? (y) => y : (y) => 1 - y;
+  /** Two poles joined by a spark: break one of them or slip past the ends. */
+  const pair = (time, centre) => [
+    { time, kind: 'pylon', y: centre - 0.17, link: time },
+    { time, kind: 'pylon', y: centre + 0.17, link: time },
+  ];
+  const veterans = [
+    ...pair(10.6, flip(0.3)),
+    { time: 14, kind: 'comet', y: flip(0.75) },
+    { time: 28.6, kind: 'comet', y: flip(0.2) },
+    { time: 29.4, kind: 'comet', y: flip(0.8) },
+    ...pair(35, flip(0.66)),
+    ...pair(43.4, 0.5),
+    { time: 44.6, kind: 'comet', y: 0.5 },
+  ].slice(0, 3 + level * 2);
   const events = [
+    ...veterans,
     ...row(2, flip(0.28)),
     ...row(5, flip(0.7)),
     { time: 8.5, kind: 'dish', y: 0.5 },
@@ -88,19 +123,28 @@ function startSector() {
   arcade.showBanner(`Sector ${arcade.level}`, arcade.level === 1 ? 'Roza las balas para brillar' : '');
 }
 
-function spawn({ kind, y, gap }) {
+function spawn({ kind, y, gap, link }) {
   const { width, height } = arcade;
   if (kind === 'truss') {
     trusses.push({ x: width + 20, gap: height * gap, opening: Math.max(84, height * 0.36) });
   } else if (kind === 'boss') {
-    const health = 28 + arcade.level * 6;
-    boss = { x: width + 60, y: height / 2, clock: 0, health, maxHealth: health, volley: 2.5, flash: 0 };
-    boss.panels = Array.from({ length: 4 }, () => ({ health: 5, flash: 0 }));
-    arcade.showBanner('El Recolector', 'Rompe sus paneles o cuélate entre ellos');
+    const boss = BOSSES[(arcade.level - 1) % BOSSES.length];
+    fight.start(boss, Math.floor((arcade.level - 1) / BOSSES.length));
+    arcade.showBanner(boss.name, boss.hint, 2.4);
     audio.tone(110, 82, 1, 'sawtooth', 0.05);
   } else {
     const { health } = ENEMY_TYPES[kind];
-    enemies.push({ kind, x: width + 20, y: height * y, baseY: height * y, age: 0, health, flash: 0, volley: 1.2 });
+    enemies.push({
+      kind,
+      link,
+      x: width + 20,
+      y: height * y,
+      baseY: height * y,
+      age: 0,
+      health,
+      flash: 0,
+      volley: 1.2,
+    });
   }
 }
 
@@ -113,7 +157,7 @@ function start() {
   enemies = [];
   trusses = [];
   lenses = [];
-  boss = null;
+  fight.clear();
   startSector();
 }
 
@@ -142,9 +186,6 @@ function resize(scaleX, scaleY) {
     truss.gap *= scaleY;
     truss.opening = Math.max(84, arcade.height * 0.36);
   });
-  if (boss) {
-    boss.y = arcade.height / 2;
-  }
 }
 
 /* ---------- Combat ---------- */
@@ -198,8 +239,8 @@ function releaseFlare() {
   bullets.forEach(({ x, y }) => arcade.burst(x, y, '#7fe3bd', 3, 40));
   bullets = [];
   enemies.forEach((enemy) => damage(enemy, 4));
-  if (boss) {
-    damageBoss(5);
+  if (fight.boss) {
+    fight.blast(fight.boss.x, fight.boss.y, 60, 5);
   }
   arcade.label('¡Destello!', player.x, player.y - 22);
   audio.tone(300, 1800, 0.6);
@@ -208,82 +249,10 @@ function releaseFlare() {
 function hit() {
   if (arcade.hitPlayer(player.x, player.y, '#7fe3bd')) {
     bullets = [];
+    fight.clearHazards();
     charge = 0;
     weapon = Math.max(1, weapon - 1);
   }
-}
-
-/* ---------- Boss ---------- */
-
-const panelAngle = (index) => boss.clock * 0.7 + (index * TAU) / 4;
-const panelPosition = (index) => [boss.x + Math.cos(panelAngle(index)) * 34, boss.y + Math.sin(panelAngle(index)) * 34];
-
-function damageBoss(amount) {
-  boss.health -= amount;
-  boss.flash = 0.08;
-  audio.tone(300, 220, 0.06, 'triangle', 0.06);
-  if (boss.health > 0) {
-    return;
-  }
-  const { x, y } = boss;
-  boss = null;
-  bullets = [];
-  arcade.addScore(2500 + arcade.level * 500, x, y);
-  for (let i = 0; i < 6; i++) {
-    arcade.burst(x + randomBetween(-34, 34), y + randomBetween(-34, 34), pick(['#ffb84d', '#7fe3bd']), 16, 140);
-  }
-  arcade.shake(0.5);
-  audio.noise(1.3, 900);
-  nextSectorIn = 3;
-  arcade.showBanner('Cielo encendido', 'Sector completado', 2.4);
-}
-
-function updateBoss(dt) {
-  const { width, height } = arcade;
-  boss.clock += dt;
-  boss.flash -= dt;
-  boss.panels.forEach((panel) => (panel.flash -= dt));
-  boss.x += (width - 62 - boss.x) * Math.min(1, dt * 1.2);
-  boss.y = height / 2 + Math.sin(boss.clock * 0.6) * (height / 2 - 66);
-  boss.volley -= dt;
-  if (boss.volley > 0 || !arcade.isAlive()) {
-    return;
-  }
-  boss.shotCount = (boss.shotCount ?? 0) + 1;
-  boss.volley = 1.7 / difficulty();
-  if (boss.shotCount % 3) {
-    const aim = angleToPlayer(boss.x, boss.y);
-    [-0.28, 0, 0.28].forEach((spread) => fireAt(boss.x - 12, boss.y, aim + spread));
-  } else {
-    for (let i = 0; i < 9; i++) {
-      fireAt(boss.x, boss.y, Math.PI - 1.1 + i * 0.275, 60);
-    }
-  }
-}
-
-/** Returns true when the shot is spent. */
-function hitBoss({ x, y }) {
-  const index = boss.panels.findIndex((panel, i) => {
-    const [panelX, panelY] = panelPosition(i);
-    return panel.health > 0 && Math.hypot(x - panelX, y - panelY) < 13;
-  });
-  if (index >= 0) {
-    const panel = boss.panels[index];
-    panel.health--;
-    panel.flash = 0.08;
-    if (panel.health === 0) {
-      const [panelX, panelY] = panelPosition(index);
-      arcade.addScore(250, panelX, panelY);
-      arcade.burst(panelX, panelY, '#5f7fd0', 16);
-      audio.noise(0.4, 1200);
-    }
-    return true;
-  }
-  if (Math.hypot(x - boss.x, y - boss.y) < 18) {
-    damageBoss(1);
-    return true;
-  }
-  return false;
 }
 
 /* ---------- Simulation ---------- */
@@ -299,6 +268,16 @@ function updatePlayer(dt) {
   }
 }
 
+/** The spark between two poles rests for a moment every other beat. */
+const isSparkOn = ({ age }) => age % 2.4 < 1.5;
+
+const isOnSpark = (upper, lower) =>
+  isSparkOn(upper) &&
+  arcade.isVulnerable() &&
+  Math.abs(player.x - upper.x) < 7 &&
+  player.y > upper.y &&
+  player.y < lower.y;
+
 function updateEnemies(dt) {
   const { width, height } = arcade;
   const pace = difficulty();
@@ -311,6 +290,20 @@ function updateEnemies(dt) {
     } else if (enemy.kind === 'spool') {
       enemy.x -= 64 * pace * dt;
       enemy.y += clamp(player.y - enemy.y, -30, 30) * dt * pace;
+    } else if (enemy.kind === 'pylon') {
+      enemy.x -= 40 * pace * dt;
+      const partner = enemies.find((other) => other !== enemy && other.link === enemy.link && !other.isGone);
+      if (partner && enemy.y < partner.y && isOnSpark(enemy, partner)) {
+        hit();
+      }
+    } else if (enemy.kind === 'comet') {
+      // Waits on the right edge, measures the player and crosses the screen.
+      if (enemy.age < 1.6) {
+        enemy.x += (width - 26 - enemy.x) * Math.min(1, dt * 4);
+        enemy.y += clamp(player.y - enemy.y, -52, 52) * dt * 1.6;
+      } else if (enemy.age > 2.1) {
+        enemy.x -= 230 * pace * dt;
+      }
     } else {
       const isLeaving = enemy.age > 7;
       const target = isLeaving ? -40 : width * 0.76;
@@ -359,7 +352,7 @@ function updateShots(dt) {
         damage(target, 1);
         return false;
       }
-      if (boss && hitBoss(shot)) {
+      if (fight.hit(shot)) {
         return false;
       }
     }
@@ -418,7 +411,7 @@ function update(dt) {
       arcade.setLevel(arcade.level + 1);
       startSector();
     }
-  } else if (!boss) {
+  } else if (!fight.boss) {
     clock += dt;
     while (script.length && script[0].time <= clock) {
       spawn(script.shift());
@@ -426,9 +419,7 @@ function update(dt) {
   }
   updateEnemies(dt);
   updateTrusses(dt);
-  if (boss) {
-    updateBoss(dt);
-  }
+  fight.update(dt);
   updateShots(dt);
   updateBullets(dt);
   updateLenses(dt);
@@ -512,40 +503,6 @@ function drawTruss({ x, gap, opening }) {
   }
 }
 
-function drawBoss() {
-  const { ctx } = arcade;
-  const { x, y, flash, health, maxHealth, panels } = boss;
-  panels.forEach((panel, i) => {
-    if (panel.health <= 0) {
-      return;
-    }
-    const [panelX, panelY] = panelPosition(i);
-    ctx.save();
-    ctx.translate(panelX, panelY);
-    ctx.rotate(panelAngle(i));
-    shape(ctx, '#7c8aa6', box(-26, -2, 16, 4, 1));
-    shape(ctx, panel.flash > 0 ? '#fff' : '#3553a8', box(-9, -16, 18, 32, 2), 1.4);
-    for (let line = -1; line <= 1; line++) {
-      shape(ctx, '#7fa0f0', box(-7, line * 9 - 3, 14, 5, 0.5));
-    }
-    ctx.restore();
-  });
-  const petals = Array.from({ length: 16 }, (_, i) => {
-    const angle = (i * TAU) / 16 - boss.clock * 0.4;
-    const radius = i % 2 ? 15 : 20;
-    return [x + Math.cos(angle) * radius, y + Math.sin(angle) * radius];
-  });
-  shape(ctx, '#5b6885', poly(...petals.flat()));
-  dot(ctx, x, y, 14, flash > 0 ? '#fff' : '#dfe7f2');
-  dot(ctx, x, y, 10, INK);
-  dot(ctx, x - 2, y, 6.5 + Math.sin(boss.clock * 6), '#ffb84d');
-  dot(ctx, x - 3, y, 2.6, '#fff');
-  ctx.fillStyle = '#33415f';
-  ctx.fillRect(arcade.width / 2 - 45, 8, 90, 4);
-  ctx.fillStyle = '#ffb84d';
-  ctx.fillRect(arcade.width / 2 - 45, 8, (90 * health) / maxHealth, 4);
-}
-
 function drawPlayer() {
   if (arcade.isPlayerVisible()) {
     arcade.sprite('glider', player.x, player.y, { frame: arcade.time * 14 });
@@ -560,6 +517,29 @@ function drawCharge() {
   }
 }
 
+function drawSparks() {
+  const { ctx } = arcade;
+  for (const upper of enemies.filter(({ kind }) => kind === 'pylon')) {
+    const lower = enemies.find((other) => other.link === upper.link && other.y > upper.y);
+    if (!lower) {
+      continue;
+    }
+    if (!isSparkOn(upper)) {
+      shape(ctx, null, (pen) => (pen.moveTo(upper.x, upper.y), pen.lineTo(lower.x, lower.y)), 1, '#7fe3f255');
+      continue;
+    }
+    const trace = (pen) => {
+      pen.moveTo(upper.x, upper.y);
+      for (let y = upper.y + 9; y < lower.y; y += 9) {
+        pen.lineTo(upper.x + randomBetween(-4, 4), y);
+      }
+      pen.lineTo(lower.x, lower.y);
+    };
+    shape(ctx, null, trace, 6, '#ff4d8d66');
+    shape(ctx, null, trace, 1.8, '#ffe3ee');
+  }
+}
+
 function draw() {
   const { ctx, time } = arcade;
   drawBackdrop();
@@ -568,9 +548,8 @@ function draw() {
   }
   trusses.forEach(drawTruss);
   lenses.forEach(({ x, y }) => arcade.sprite('lens', x, y, { size: 1 + Math.sin(time * 6) * 0.08 }));
-  if (boss) {
-    drawBoss();
-  }
+  drawSparks();
+  fight.draw();
   for (const { kind, x, y, age, flash } of enemies) {
     const angle = kind === 'shard' ? Math.sin(age * 2.6) * 0.5 : kind === 'spool' ? -age * 5 : 0;
     arcade.sprite(kind, x, y, { frame: time * 4, angle, flash: flash > 0 });

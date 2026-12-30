@@ -3,6 +3,8 @@ import { createAudio, vibrate } from '../../shared/audio.js';
 import { bindControls, releaseAll } from '../../shared/controls.js';
 import { loadHighScore, saveHighScore } from '../../shared/high-score.js';
 import { createRoute, pointAlong } from '../../shared/routes.js';
+import { createBossFight } from '../../shared/boss-fight.js';
+import { BOSSES } from './bosses.js';
 import { ART, shape } from './sprites.js';
 
 const byId = (i) => document.getElementById(i),
@@ -61,6 +63,16 @@ const ENEMY_TYPES = {
     p: 90,
     c: '#9b7fd6',
   },
+  puffer: {
+    p: 80,
+    c: '#ffd76a',
+    hp: 2,
+  },
+  eel: {
+    p: 120,
+    c: '#7fe8c8',
+    hp: 2,
+  },
   squid: {
     p: 150,
     c: '#ff8a3c',
@@ -76,6 +88,8 @@ for (const n in ENEMY_TYPES) {
       jellyfish: 'Medusa',
       ray: 'Manta',
       anglerfish: 'Rape',
+      puffer: 'Globo',
+      eel: 'Anguila',
       squid: 'Calamar',
     }[n],
     document.createElement('br'),
@@ -184,6 +198,7 @@ let enemies = [],
   intermissionTimer = 0,
   introTimer = 0,
   diveTimer = 2,
+  eelTimer = 6,
   pearlCount = 0,
   doubleTimer = false,
   isBonusWave = false,
@@ -199,17 +214,47 @@ const held = {
 };
 
 const playerY = () => height - 22;
-const FORMATION = [
-  ['squid', 5],
-  ['anglerfish', 6],
-  ['ray', 8],
-  ['jellyfish', 9],
+const ROW_SIZES = [5, 6, 8, 9];
+
+// Who swims in each row, from the top. Four waves: two shoals, a boss and a passing shoal.
+const SHOALS = [
+  ['squid', 'anglerfish', 'ray', 'jellyfish'],
+  ['squid', 'puffer', 'ray', 'jellyfish'],
+  ['anglerfish', 'squid', 'puffer', 'ray'],
+  ['squid', 'anglerfish', 'puffer', 'puffer'],
 ];
+const formation = () => {
+  const index = Math.floor((level - 1) / 4) * 2 + ((level - 1) % 4);
+  return SHOALS[index % SHOALS.length].map((kind, row) => [kind, ROW_SIZES[row]]);
+};
+const isBossWave = () => level % 4 === 3;
+const difficulty = () => 1 + Math.min(level - 1, 12) * 0.04;
+
+const fight = createBossFight({
+  ctx,
+  view: () => ({ width, height, isLandscape }),
+  player: () => ({ x: playerX, y: playerY() }),
+  pace: () => difficulty(),
+  isAlive: () => mode === 'play' && respawnTimer <= 0 && introTimer <= 0,
+  shoot: (x, y, angle, speed) =>
+    inkShots.length < 34 && inkShots.push({ x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed }),
+  hurt: () => hitPlayer(),
+  score: (points, x, y) => addScore(points, x, y),
+  burst: (x, y, colour, count) => spawnParticles(x, y, colour, count),
+  shake: (seconds) => (shakeTimer = reducedMotion ? 0 : seconds),
+  tone: (...args) => tone(...args),
+  noise: (...args) => noise(...args),
+  onDefeat: () => {
+    enemies = [];
+    inkShots = [];
+    vibrate(200);
+  },
+});
 
 function homePosition(e) {
   const s = isLandscape ? 24 : 21.5,
     k = 1 + 0.05 * Math.sin(time * 1.3),
-    m = e.c - (FORMATION[e.r][1] - 1) / 2;
+    m = e.c - (ROW_SIZES[e.r] - 1) / 2;
   return [
     width / 2 + m * s * k + Math.sin(time * 0.8) * (isLandscape ? 26 : 10),
     (isLandscape ? 24 : 36) + e.r * (isLandscape ? 18 : 21) + Math.abs(m) * -1.1 + 4 * k,
@@ -225,8 +270,15 @@ function startWave() {
   introTimer = 1.7;
   diveTimer = 2.5;
   bonusHits = 0;
-  isBonusWave = level % 4 === 3;
-  if (isBonusWave) {
+  eelTimer = 6;
+  fight.clear();
+  isBonusWave = level % 4 === 0;
+  if (isBossWave()) {
+    const index = Math.floor(level / 4);
+    const definition = BOSSES[index % BOSSES.length];
+    fight.start(definition, Math.floor(index / BOSSES.length));
+    banner = [definition.name, definition.hint];
+  } else if (isBonusWave) {
     banner = ['Banco de paso', 'No atacan. ¡Derríbalos a todos!'];
     const ks = Object.keys(ENEMY_TYPES);
     let t = 1.7;
@@ -234,7 +286,7 @@ function startWave() {
       for (let j = 0; j < 7; j++) {
         spawnQueue.push({
           t: t + j * 0.15,
-          k: ks[(i + level) % 4],
+          k: ks[(i + level) % ks.length],
           p: BONUS_ROUTES[p],
           m: i % 2,
           pass: 1,
@@ -244,18 +296,20 @@ function startWave() {
     });
   } else {
     banner = ['Banco ' + level, level === 1 ? 'Mantén pulsado para disparar' : ''];
-    const slots = FORMATION.flatMap(([k, n], r) =>
-        Array.from(
-          {
-            length: n,
-          },
-          (_, c) => ({
-            k,
-            r,
-            c,
-          }),
-        ),
-      ).reverse(),
+    const slots = formation()
+        .flatMap(([k, n], r) =>
+          Array.from(
+            {
+              length: n,
+            },
+            (_, c) => ({
+              k,
+              r,
+              c,
+            }),
+          ),
+        )
+        .reverse(),
       names = Object.keys(ENTRY_ROUTES);
     let t = 1.5;
     const per = 7;
@@ -400,6 +454,7 @@ function fireInk(e) {
 function damageEnemy(e) {
   e.hp--;
   if (e.hp > 0) {
+    e.swollen = true;
     e.flash = 0.1;
     tone(300, 200, 0.1, 'triangle');
     return false;
@@ -409,6 +464,13 @@ function damageEnemy(e) {
     n = k.p * (d ? 2 : 1);
   addScore(n, d || e.k === 'squid' ? e.x : null, e.y);
   spawnParticles(e.x, e.y, k.c, 14);
+  if (e.k === 'puffer' && !isBonusWave) {
+    // A swollen puffer throws its spines when it bursts.
+    for (let i = 0; i < 5; i++) {
+      const angle = 0.5 + i * 0.535;
+      inkShots.push({ x: e.x, y: e.y, vx: Math.cos(angle) * 66, vy: Math.sin(angle) * 66 });
+    }
+  }
   noise(0.22, 900);
   tone(420, 90, 0.18, 'triangle', 0.06);
   vibrate(12);
@@ -435,6 +497,7 @@ function hitPlayer() {
   spawnParticles(playerX, playerY(), '#f07a35', 40);
   inkShots = [];
   shots = [];
+  fight.clearHazards();
   doubleTimer = false;
   pearlCount = 0;
   respawnTimer = 1.5;
@@ -452,6 +515,24 @@ function shoot() {
     }),
   );
   tone(700, 240, 0.12, 'triangle', 0.06);
+}
+
+/** From the second wave on, eels cross the water under the shoal and spark downwards. */
+function updateEels(dt) {
+  if (level < 2 || isBonusWave || isBossWave() || spawnQueue.length || respawnTimer > 0) {
+    return;
+  }
+  eelTimer -= dt;
+  if (eelTimer > 0 || enemies.length < 4) {
+    return;
+  }
+  eelTimer = randomBetween(8, 12);
+  const y = randomBetween(0.46, 0.58);
+  const route = Array.from({ length: 8 }, (_, i) => [-0.12 + i * 0.178, y + (i % 2 ? 0.05 : -0.05)]);
+  const rt = routeToWorld(route, Math.random() < 0.5);
+  const [{ x, y: top }] = rt.samples;
+  enemies.push({ k: 'eel', c: 0, pass: 1, hp: 2, s: 'in', d: 0, rt, x, y: top, a: 0, fire: 0.3 });
+  tone(240, 900, 0.4, 'sawtooth', 0.03);
 }
 
 function update(dt) {
@@ -526,6 +607,8 @@ function update(dt) {
     });
     return false;
   });
+  updateEels(dt);
+  fight.update(dt);
   const speed = 120 + Math.min(level, 10) * 5;
   for (const e of enemies) {
     const ox = e.x,
@@ -536,7 +619,7 @@ function update(dt) {
       [e.x, e.y] = pointAlong(e.rt, e.d);
       if (e.d / e.rt.length > e.fire) {
         fireInk(e);
-        e.fire = e.s === 'dive' && level > 2 && e.fire < 0.55 ? 0.66 : 9;
+        e.fire = e.k === 'eel' ? e.fire + 0.22 : e.s === 'dive' && level > 2 && e.fire < 0.55 ? 0.66 : 9;
       }
       if (e.d >= e.rt.length) {
         if (e.pass) {
@@ -583,7 +666,12 @@ function update(dt) {
       da += TAU;
     }
     e.a += da * Math.min(1, dt * 10);
-    if (respawnTimer <= 0 && invulnerableFor <= 0 && !e.pass && Math.hypot(e.x - playerX, e.y - playerY()) < 14) {
+    if (
+      respawnTimer <= 0 &&
+      invulnerableFor <= 0 &&
+      (!e.pass || e.k === 'eel') &&
+      Math.hypot(e.x - playerX, e.y - playerY()) < 14
+    ) {
       e.hp = 1;
       if (damageEnemy(e)) {
         e.gone = 1;
@@ -592,7 +680,7 @@ function update(dt) {
     }
   }
   // dives
-  if (!isBonusWave && !spawnQueue.length && respawnTimer <= 0) {
+  if (!isBonusWave && !fight.boss && !spawnQueue.length && respawnTimer <= 0) {
     diveTimer -= dt;
     const hold = enemies.filter((e) => e.s === 'hold'),
       out = enemies.filter((e) => e.s === 'dive').length;
@@ -623,6 +711,9 @@ function update(dt) {
         }
         return false;
       }
+      if (fight.hit(s)) {
+        return false;
+      }
     }
     return true;
   });
@@ -633,7 +724,7 @@ function update(dt) {
     if (respawnTimer <= 0 && invulnerableFor <= 0 && Math.hypot(b.x - playerX, b.y - playerY()) < 8.5) {
       b.hit = 1;
     }
-    return b.y < height + 8;
+    return b.y < height + 8 && b.y > -8 && b.x > -8 && b.x < width + 8;
   });
   if (inkShots.some((b) => b.hit)) {
     hitPlayer();
@@ -660,7 +751,7 @@ function update(dt) {
     }
     return p.y < height + 6;
   });
-  if (!enemies.length && !spawnQueue.length && respawnTimer <= 0) {
+  if (!enemies.length && !spawnQueue.length && !fight.boss && respawnTimer <= 0) {
     intermissionTimer = 2.2;
     inkShots = [];
     if (isBonusWave) {
@@ -669,7 +760,7 @@ function update(dt) {
       banner = [all ? '¡Pleno!' : `${bonusHits} de ${waveTotal}`, '+' + n + ' puntos'];
       addScore(n);
     } else {
-      banner = ['Banco superado', '+' + 200 * level + ' puntos'];
+      banner = [isBossWave() ? '¡Lo has conseguido!' : 'Banco superado', '+' + 200 * level + ' puntos'];
       addScore(200 * level);
     }
     [392, 523, 659].forEach((f, i) => tone(f, f, 0.2, 'triangle', 0.08, i * 0.1));
@@ -792,7 +883,13 @@ function draw() {
     for (const p of pearls) {
       drawSprite('pearl', 0, p.x, p.y);
     }
+    fight.draw();
     for (const e of enemies) {
+      if (e.k === 'puffer' || e.k === 'eel') {
+        const frame = e.k === 'puffer' ? Number(Boolean(e.swollen)) : (time * 6) & 1;
+        drawSprite(e.k, frame, e.x, e.y, e.a);
+        continue;
+      }
       drawSprite(
         e.k === 'squid' && ((e.hp < 2 && !e.pass) || e.flash > 0) ? 'wounded' : e.k,
         ((time * 4 + (e.c || 0)) % 2) | 0,

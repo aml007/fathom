@@ -56,6 +56,24 @@ export const ART = {
     dot(ctx, 0, 0, 5, INK);
     dot(ctx, -1.2, 0, 2.4, '#ffb84d');
   },
+  comet(ctx, frame) {
+    for (const [reach, colour] of [
+      [frame ? 21 : 18, '#8a5fd8'],
+      [frame ? 14 : 12, '#ff9fd0'],
+    ]) {
+      shape(ctx, colour, poly(-2, -8, reach, -3, reach - 4, 0, reach, 4, -2, 8));
+    }
+    dot(ctx, -4, 0, 9, '#c08af5');
+    dot(ctx, -6, -2, 6, '#e6ccff');
+    dot(ctx, -7, 0, 3.4, INK);
+    dot(ctx, -8, 0, 1.5, '#ffb84d');
+  },
+  pylon(ctx, frame) {
+    shape(ctx, '#33415f', poly(-9, -4, -4, -10, 4, -10, 9, -4, 9, 4, 4, 10, -4, 10, -9, 4));
+    shape(ctx, '#7c8aa6', poly(-9, -4, -4, -10, 4, -10, 0, 0, -9, 4));
+    dot(ctx, 0, 0, 5.5, INK);
+    dot(ctx, 0, 0, frame ? 4.2 : 3, '#7fe3f2');
+  },
   dish(ctx, frame) {
     shape(ctx, '#7c8aa6', box(-1, -2, 13, 4, 1.5));
     shape(ctx, '#5b6885', box(9, -9, 5, 18, 2));

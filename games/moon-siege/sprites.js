@@ -52,6 +52,41 @@ export const ART = {
     shape(c, '#aab6c0', poly(-4, 1, 4, 1, 0, 8));
     shape(c, '#7d8a96', poly(f ? 0 : 1.5, 1, 4, 1, 0, 8));
   },
+  guard(c, f) {
+    // frame 1: the plate is gone
+    shape(c, '#4a78a0', box(-7, -7, 14, 13, 3));
+    shape(c, '#7fb0d8', box(-7, -7, 9, 13, 3));
+    dot(c, 0, -1, 3.4, INK);
+    dot(c, 0, -1, 1.7, f ? '#ff7a1f' : '#fff');
+    if (!f) {
+      shape(c, '#dfe9ff', poly(-9, 0, 9, 0, 7, 8, -7, 8));
+      shape(c, '#a9b8c8', poly(0, 0, 9, 0, 7, 8, 0, 8));
+    } else {
+      shape(c, '#a9b8c8', poly(-7, 5, -3, 3, -4, 8));
+      shape(c, '#a9b8c8', poly(7, 5, 3, 3, 4, 8));
+    }
+  },
+  hopper(c, f) {
+    for (const s of [-1, 1]) {
+      shape(
+        c,
+        null,
+        (c) => {
+          c.moveTo(s * 4, 1);
+          c.lineTo(s * 9, f ? 0 : -3);
+          c.lineTo(s * (f ? 7 : 9), f ? 9 : 6);
+        },
+        2,
+        '#b8503a',
+      );
+    }
+    shape(c, '#ff8f70', poly(0, -8, -7, -3, -5, 4, 0, 6, 5, 4, 7, -3));
+    shape(c, '#c95c42', poly(0, -8, 7, -3, 5, 4, 0, 6));
+    dot(c, -2.4, -2, 1.9, '#fff');
+    dot(c, 2.4, -2, 1.9, '#fff');
+    dot(c, -2.4, -1.4, 0.9, INK);
+    dot(c, 2.4, -1.4, 0.9, INK);
+  },
   rover(c) {
     // the player
     shape(c, '#cfd8de', box(-1.6, -13, 3.2, 9, 1));

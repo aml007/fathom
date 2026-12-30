@@ -2,7 +2,9 @@ import { TAU, clamp, pick, randomBetween } from '../../shared/math.js';
 import { createAudio, vibrate } from '../../shared/audio.js';
 import { bindControls, releaseAll } from '../../shared/controls.js';
 import { loadHighScore, saveHighScore } from '../../shared/high-score.js';
-import { ART, INK, shape, dot, poly, box } from './sprites.js';
+import { createBossFight } from '../../shared/boss-fight.js';
+import { BOSSES } from './bosses.js';
+import { ART, shape, dot, poly } from './sprites.js';
 
 const byId = (i) => document.getElementById(i),
   canvas = byId('screen'),
@@ -49,6 +51,8 @@ for (const [n, t] of [
   ['orbiter', 'Pareja<br>40 pts'],
   ['folder', 'Pliegue<br>60 pts'],
   ['satellite', 'Satélite<br>120 pts'],
+  ['spinner', 'Trompo<br>80 pts'],
+  ['remora', 'Rémora<br>90 pts'],
 ]) {
   const e = document.createElement('figure');
   e.innerHTML = t;
@@ -78,7 +82,6 @@ let moduleCount = 0,
   rocks = [],
   particles = [],
   floatingTexts = [],
-  freighter = null,
   docking = null,
   playerX = width / 2,
   cooldown = 0,
@@ -99,10 +102,43 @@ const held = {
   },
   playerY = () => height - 38,
   difficulty = () => 1 + Math.min(level - 1, 14) * 0.045,
-  cycle = () => ((level - 1) / 5) | 0;
+  cycle = () => ((level - 1) / 3) | 0;
 
-const WAVE_NAMES = ['Parejas', 'Pliegues', 'Lluvia de chatarra', 'Satélites', 'El Carguero'],
+// Every third route ends in a boss, and the three bosses take turns.
+const WAVES = [
+    ['orbiter', 'Parejas'],
+    ['folder', 'Pliegues'],
+    ['boss'],
+    ['rock', 'Lluvia de chatarra'],
+    ['satellite', 'Satélites'],
+    ['boss'],
+    ['spinner', 'Trompos'],
+    ['remora', 'Rémoras'],
+    ['boss'],
+  ],
+  wave = () => WAVES[(level - 1) % WAVES.length][0],
   MODULE_NAMES = ['Ala izquierda', 'Ala derecha', 'Taladro'];
+
+const fight = createBossFight({
+  ctx,
+  view: () => ({ width, height, isLandscape }),
+  player: () => ({ x: playerX, y: playerY() }),
+  pace: () => difficulty(),
+  isAlive: () => mode === 'play' && respawnTimer <= 0 && introTimer <= 0,
+  shoot: (x, y, angle, speed) => fireAt(x, y, Math.cos(angle) * speed, Math.sin(angle) * speed),
+  hurt: () => hitPlayer(),
+  score: (points, x, y) => addScore(points, x, y),
+  burst: (x, y, colour, count) => spawnParticles(x, y, count, colour),
+  shake: (seconds) => (shakeTimer = reducedMotion ? 0 : seconds),
+  push: (dx) => (playerX = clamp(playerX + dx, halfWidth() + 3, width - halfWidth() - 3)),
+  tone: (...args) => tone(...args),
+  noise: (...args) => noise(...args),
+  onDefeat: () => {
+    enemies = [];
+    enemyShots = [];
+    vibrate(200);
+  },
+});
 
 const halfWidth = () => (moduleCount ? 19 : 9);
 
@@ -112,14 +148,20 @@ function startWave() {
   shots = [];
   enemyShots = [];
   rocks = [];
-  freighter = null;
+  fight.clear();
   docking = null;
   introTimer = 1.7;
   attackTimer = 2.6;
-  const s = (level - 1) % 5,
-    c = cycle();
-  banner = ['Ruta ' + level, WAVE_NAMES[s]];
-  if (s === 0) {
+  const s = wave(),
+    c = Math.floor((level - 1) / 9);
+  if (s === 'boss') {
+    const definition = BOSSES[(level / 3 - 1) % BOSSES.length];
+    fight.start(definition, c);
+    banner = [definition.name, definition.hint];
+    return;
+  }
+  banner = ['Ruta ' + level, WAVES[(level - 1) % WAVES.length][1]];
+  if (s === 'orbiter') {
     for (let i = 0; i < 5; i++) {
       const p = {
         cx: [0.24, 0.76, 0.5][i % 3],
@@ -139,7 +181,7 @@ function startWave() {
       }
     }
   }
-  if (s === 1) {
+  if (s === 'folder') {
     for (let r = 0; r < 3; r++) {
       for (let i = 0; i < 5; i++) {
         enemies.push({
@@ -154,7 +196,7 @@ function startWave() {
       }
     }
   }
-  if (s === 2) {
+  if (s === 'rock') {
     rocks = {
       left: 20 + c * 6,
       t: 1.8,
@@ -162,7 +204,7 @@ function startWave() {
       w: [],
     };
   }
-  if (s === 3) {
+  if (s === 'satellite') {
     for (let i = 0; i < 6; i++) {
       enemies.push({
         k: 'satellite',
@@ -176,21 +218,25 @@ function startWave() {
       });
     }
   }
-  if (s === 4) {
-    freighter = {
-      t: 0,
-      hp: 10 + c * 3,
-      max: 10 + c * 3,
-      box: [0, 1, 2].map(() => ({
-        hp: 5 + c * 2,
-        f: 0,
-      })),
-      f: 0,
-      wt: 2.2,
-      n: 0,
-      x: width + 120,
-      y: isLandscape ? 40 : 58,
-    };
+  if (s === 'spinner') {
+    for (let i = 0; i < 9 + c * 2; i++) {
+      const side = i % 2 ? 1 : -1;
+      const start = { x: width / 2 - side * width * 0.4, y: -20 - i * 40, vx: side * 74 };
+      enemies.push({ k: 'spinner', ...start, a: 0, hp: 1, p: 80 });
+    }
+  }
+  if (s === 'remora') {
+    for (let i = 0; i < 8 + c * 2; i++) {
+      enemies.push({
+        k: 'remora',
+        i,
+        x: width * (0.14 + 0.24 * (i % 4)),
+        y: -20 - i * 16,
+        hp: 1,
+        p: 90,
+        wait: 2.6 + i * 1.1,
+      });
+    }
   }
 }
 
@@ -322,11 +368,19 @@ function damageEnemy(e) {
       orbiter: '#6d95ff',
       folder: '#c79bff',
       satellite: '#a9b4c4',
+      spinner: '#ffb74a',
+      remora: '#ff8fb0',
       rock: '#94867a',
     }[e.k],
   );
   noise(0.2, 1000);
   vibrate(12);
+  if (e.k === 'spinner') {
+    // It lets go of everything it was holding, sideways and down.
+    for (const angle of [0.35, 1.2, 1.94, 2.79]) {
+      fireAt(e.x, e.y, Math.cos(angle) * 62, Math.sin(angle) * 62);
+    }
+  }
   if (e.pair) {
     const o = enemies.find((q) => q.pair === e.pair && q !== e && !q.gone);
     if (o && !o.dive) {
@@ -363,6 +417,7 @@ function hitPlayer() {
   spawnParticles(playerX, playerY(), 34, '#f7c325', 120);
   enemyShots = [];
   shots = [];
+  fight.clearHazards();
   respawnTimer = 1.5;
 }
 
@@ -465,7 +520,7 @@ function update(dt) {
   if (intermissionTimer > 0) {
     intermissionTimer -= dt;
     if (intermissionTimer <= 0) {
-      if ([0, 1, 3].includes((level - 1) % 5)) {
+      if (!['boss', 'rock'].includes(wave())) {
         startDock();
       } else {
         nextLevel();
@@ -538,6 +593,32 @@ function update(dt) {
         k = 1 - Math.pow(0.04, dt);
       e.x += (tx - e.x) * k;
       e.y += (ty - e.y) * k;
+    } else if (e.k === 'spinner') {
+      // Bounces from wall to wall while it comes down.
+      e.a += dt * 7;
+      e.x += e.vx * h * dt;
+      e.y += 25 * h * dt;
+      if (e.x < 14 || e.x > width - 14) {
+        e.x = clamp(e.x, 14, width - 14);
+        e.vx *= -1;
+      }
+      if (e.y > height + 16) {
+        e.y = -16;
+      }
+    } else if (e.k === 'remora') {
+      // Hangs from the top and then swims after the tug.
+      e.wait -= dt;
+      if (e.wait > 0) {
+        e.x += Math.cos(time * 1.4 + e.i) * 12 * dt;
+        e.y += ((isLandscape ? 30 : 46) + (e.i % 2) * 26 - e.y) * Math.min(1, dt * 1.6);
+      } else {
+        e.dive = 1;
+        e.x += clamp(playerX - e.x, -58, 58) * h * dt + Math.sin(time * 5 + e.i) * 26 * dt;
+        e.y += 70 * h * dt;
+        if (e.y > height + 16) {
+          Object.assign(e, { y: -18, dive: 0, wait: randomBetween(1.4, 2.6) });
+        }
+      }
     } else {
       e.y += e.v * dt;
       e.a += e.s * dt;
@@ -596,23 +677,21 @@ function update(dt) {
   if (attackTimer <= 0 && respawnTimer <= 0) {
     attackTimer = randomBetween(1, 1.9) / h;
     const v = enemies.filter(
-      (e) => !e.dive && e.y > 10 && e.y < height * 0.6 && (e.k === 'orbiter' || e.k === 'folder'),
+      (e) => !e.dive && e.y > 10 && e.y < height * 0.6 && ['orbiter', 'folder', 'remora'].includes(e.k),
     );
     if (v.length) {
       const e = pick(v);
       fireAtPlayer(e.x, e.y + 8);
     }
   }
-  if (freighter) {
-    updateFreighter(dt, h);
-  }
+  fight.update(dt);
   shots = shots.filter((s) => {
     for (let k = 0; k < 2; k++) {
       s.y -= 150 * dt;
       if (s.y < -8) {
         return false;
       }
-      if (freighter && hitFreighter(s)) {
+      if (fight.hit(s, s.big ? 2 : 1)) {
         return false;
       }
       const e = enemies.find(
@@ -651,11 +730,11 @@ function update(dt) {
     enemyShots = enemyShots.filter((b) => !b.hit);
     hitPlayer();
   }
-  if (!enemies.length && !freighter && !(rocks.w && (rocks.left || rocks.w.length)) && respawnTimer <= 0) {
+  if (!enemies.length && !fight.boss && !(rocks.w && (rocks.left || rocks.w.length)) && respawnTimer <= 0) {
     intermissionTimer = 2;
     enemyShots = [];
-    const n = (level % 5 ? 200 : 1500) + 50 * level;
-    banner = [level % 5 ? 'Ruta despejada' : '¡Carguero detenido!', '+' + n + ' puntos'];
+    const n = (wave() === 'boss' ? 1500 : 200) + 50 * level;
+    banner = [wave() === 'boss' ? '¡Jefe detenido!' : 'Ruta despejada', '+' + n + ' puntos'];
     addScore(n);
     [392, 494, 587].forEach((f, i) => tone(f, f, 0.18, 'square', 0.04, i * 0.1));
   }
@@ -743,82 +822,6 @@ function updateDocking(dt, go) {
   }
 }
 
-// The freighter: cab on the left, three containers behind.
-const freighterPartX = (s, i) => s.x + (i < 0 ? -66 : -24 + i * 41);
-
-function updateFreighter(dt, h) {
-  const s = freighter;
-  s.t += dt;
-  s.f -= dt;
-  s.box.forEach((b) => (b.f -= dt));
-  const tx = width / 2 + Math.sin(s.t * 0.45) * (isLandscape ? width / 2 - 100 : 34);
-  s.x += (tx - s.x) * Math.min(1, dt * 1.1);
-  s.wt -= dt;
-  if (s.wt <= 0 && respawnTimer <= 0) {
-    const v = [0, 1, 2].filter((i) => s.box[i].hp > 0);
-    s.n++;
-    s.wt = (v.length ? 1.05 : 0.9) / h;
-    if (v.length) {
-      const i = v[s.n % v.length];
-      fireAt(freighterPartX(s, i), s.y + 18, 0, 86 * h);
-      if (s.n % 3 === 0) {
-        fireAtPlayer(freighterPartX(s, -1), s.y + 14);
-      }
-    } else if (s.n % 3) {
-      fireAtPlayer(freighterPartX(s, -1), s.y + 14, 98);
-    } else {
-      for (const a of [-0.5, 0, 0.5]) {
-        fireAt(freighterPartX(s, -1), s.y + 14, Math.sin(a) * 82 * h, Math.cos(a) * 82 * h);
-      }
-    }
-  }
-}
-
-function hitFreighter(s) {
-  const f = freighter;
-  if (Math.abs(s.y - f.y) > 15) {
-    return false;
-  }
-  for (let i = 0; i < 3; i++) {
-    const b = f.box[i],
-      x = freighterPartX(f, i);
-    if (b.hp > 0 && Math.abs(s.x - x) < 19) {
-      b.hp -= s.big ? 2 : 1;
-      b.f = 0.1;
-      tone(420, 300, 0.06);
-      if (b.hp <= 0) {
-        addScore(400, x, f.y);
-        spawnParticles(x, f.y, 20, '#ff9d3c', 90);
-        noise(0.4);
-      }
-      return true;
-    }
-  }
-  if (Math.abs(s.x - freighterPartX(f, -1)) < 17) {
-    if (f.box.some((b) => b.hp > 0)) {
-      tone(1500, 1400, 0.04, 'square', 0.03);
-      return true;
-    } // armoured while any cargo is left
-    f.hp -= s.big ? 2 : 1;
-    f.f = 0.1;
-    tone(380, 240, 0.07);
-    if (f.hp <= 0) {
-      const x = freighterPartX(f, -1);
-      addScore(2500 + cycle() * 1000, x, f.y);
-      for (let i = 0; i < 4; i++) {
-        spawnParticles(x + randomBetween(-20, 80), f.y + randomBetween(-12, 12), 16, '#ff9d3c', 120);
-      }
-      noise(1.2, 800);
-      vibrate(200);
-      shakeTimer = reducedMotion ? 0 : 0.5;
-      enemyShots = [];
-      freighter = null;
-    }
-    return true;
-  }
-  return false;
-}
-
 // Rendering
 let backdrop;
 
@@ -854,59 +857,6 @@ function paintBackdrop() {
     dot(c, x + a * r, y + b * r, z * r, '#23142a');
   }
   c.restore();
-}
-
-function drawFreight(s) {
-  const y = s.y,
-    X = freighterPartX(s, -1);
-  shape(
-    ctx,
-    null,
-    (c) => {
-      c.moveTo(X, y);
-      c.lineTo(freighterPartX(s, 2), y);
-    },
-    4,
-    '#59506a',
-  );
-  for (let i = 0; i < 3; i++) {
-    const b = s.box[i],
-      x = freighterPartX(s, i);
-    if (b.hp <= 0) {
-      dot(ctx, x, y, 3, '#59506a');
-      continue;
-    }
-    const hot = b.f > 0;
-    shape(ctx, hot ? '#fff' : '#d9702b', box(x - 18, y - 14, 36, 28, 3));
-    if (!hot) {
-      shape(ctx, '#a84e18', box(x - 18, y + 2, 36, 12, 3));
-      for (let j = -2; j <= 2; j++) {
-        shape(ctx, '#f0924e', (c) => c.rect(x + j * 7 - 1, y - 11, 2, 22));
-      }
-    }
-    shape(ctx, INK, (c) => c.rect(x - 4, y + 12, 8, 5));
-    dot(ctx, x, y + 16, 2, '#ff4d7d');
-  }
-  const open = !s.box.some((b) => b.hp > 0);
-  shape(
-    ctx,
-    s.f > 0 ? '#fff' : '#a9b4c4',
-    poly(X - 17, y + 3, X - 9, y - 14, X + 16, y - 14, X + 16, y + 14, X - 10, y + 14),
-  );
-  shape(ctx, '#7d899a', poly(X - 17, y + 3, X + 16, y + 3, X + 16, y + 14, X - 10, y + 14));
-  shape(ctx, INK, poly(X - 12, y, X - 6, y - 10, X + 3, y - 10, X + 3, y));
-  dot(ctx, X + 9, y + 4, 6, INK);
-  if (open) {
-    dot(ctx, X + 9, y + 4, 4.5, '#ff4d7d');
-  } else {
-    shape(ctx, '#e4eaf2', box(X + 4.5, y + 2.5, 9, 3, 1));
-  }
-  if (open) {
-    ctx.fillStyle = '#43304c';
-    ctx.fillRect(X - 16, y + 20, 32, 3);
-    ctx.fillStyle = '#ff4d7d';
-    ctx.fillRect(X - 16, y + 20, (32 * s.hp) / s.max, 3);
-  }
 }
 
 const DISPLAY_FONT = "Bungee,'Arial Black',sans-serif";
@@ -959,9 +909,7 @@ function draw() {
         }
       }
     }
-    if (freighter) {
-      drawFreight(freighter);
-    }
+    fight.draw();
     if (docking) {
       const m = docking.m,
         k = docking.hook || (docking.got ? m : null);
@@ -1098,9 +1046,6 @@ function resize() {
   height = h;
   pixelRatio = k;
   isLandscape = w2;
-  if (freighter) {
-    freighter.y = isLandscape ? 40 : 58;
-  }
   canvas.width = Math.round(width * pixelRatio);
   canvas.height = Math.round(height * pixelRatio);
   canvas.style.width = width * s + 'px';

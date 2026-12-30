@@ -63,6 +63,28 @@ export const ART = {
     shape(c, '#c79bff', poly(0, -7, -w, -2, -3, 0));
     shape(c, '#fff', poly(0, -3, 2, 1, 0, 5, -2, 1));
   },
+  spinner(c, f) {
+    for (let i = 0; i < 4; i++) {
+      c.save();
+      c.rotate((i * Math.PI) / 2);
+      shape(c, i % 2 ? '#d9702b' : '#ffb74a', poly(-3, -5, 0, -13, 8, -9, 5, -3));
+      c.restore();
+    }
+    dot(c, 0, 0, 6.5, '#a84e18');
+    dot(c, 0, 0, 4, INK);
+    dot(c, 0, 0, f ? 2.4 : 1.6, '#fff');
+  },
+  remora(c, f) {
+    const sway = f ? 2.5 : -2.5;
+    shape(c, '#b8335c', poly(0, -5, -5 + sway, -14, sway, -11, 5 + sway, -14));
+    shape(c, '#b8335c', poly(-5, -1, -12, -5, -7, 5));
+    shape(c, '#b8335c', poly(5, -1, 12, -5, 7, 5));
+    shape(c, '#ff8fb0', poly(0, -8, -7, 0, -5, 8, 0, 11, 5, 8, 7, 0));
+    shape(c, '#ffd0de', poly(0, -8, -7, 0, -2, 1));
+    dot(c, -3, 4, 1.9, INK);
+    dot(c, 3, 4, 1.9, INK);
+    shape(c, '#fff', box(-3, 8, 6, 2, 0.8));
+  },
   rock(c) {
     shape(c, '#6e6259', poly(-10, -4, -4, -11, 6, -9, 11, 0, 7, 9, -3, 11, -11, 5));
     shape(c, '#94867a', poly(-10, -4, -4, -11, 6, -9, 1, -2, -6, 2));
