@@ -151,13 +151,13 @@ test('time waits for the thumb, but not forever', async ({ page }) => {
     const waiting = second();
     second();
     const spent = second();
-    return { untouched, playing, waiting, spent, isFiring: touch.isFiring };
+    return { untouched, playing, waiting, spent, isActive: touch.isActive };
   });
   expect(run.untouched).toBeCloseTo(1);
   expect(run.playing).toBeCloseTo(1);
-  expect(run.waiting).toBeLessThan(0.35);
+  expect(run.waiting).toBeLessThan(0.5);
   expect(run.spent).toBeCloseTo(1, 1);
-  expect(run.isFiring).toBe(true);
+  expect(run.isActive).toBe(false);
 });
 
 test('one thumb takes over from the other', async ({ page }) => {
@@ -171,4 +171,42 @@ test('one thumb takes over from the other', async ({ page }) => {
     return pad.x;
   });
   expect(x).toBeCloseTo(11.5);
+});
+
+test('every press fires, and a rest before it charges the shot', async ({ page }) => {
+  await page.goto('/games/swarm/index.html');
+  const seen = await page.evaluate(async () => {
+    const { createTrigger } = await import('/shared/trigger.js');
+    const trigger = createTrigger();
+    const run = (seconds, isDown, presses = 0) => {
+      const shots = [];
+      for (let i = 0; i < Math.round(seconds * 60); i++) {
+        shots.push(...trigger.pull(1 / 60, isDown, i ? 0 : presses));
+      }
+      return shots;
+    };
+    run(2, false);
+    const first = run(0.05, true);
+    const burst = [];
+    for (let i = 0; i < 5; i++) {
+      run(0.1, false);
+      burst.push(...run(0.05, true));
+    }
+    run(0.6, false);
+    const half = run(0.05, true);
+    const lifted = run(2, false);
+    const full = run(0.05, true);
+    run(0.1, false);
+    const unseen = run(0.05, false, 2);
+    const held = run(2, true).length;
+    return { first, burst, half, lifted, full, unseen, held };
+  });
+  expect(seen.first).toEqual([0]);
+  expect(seen.burst).toEqual([0, 0, 0, 0, 0]);
+  expect(seen.half[0]).toBeGreaterThan(0.4);
+  expect(seen.half[0]).toBeLessThan(0.7);
+  expect(seen.lifted).toEqual([]);
+  expect(seen.full).toEqual([1]);
+  expect(seen.unseen).toEqual([0, 0]);
+  expect(seen.held).toBeLessThan(7);
 });

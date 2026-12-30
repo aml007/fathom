@@ -2,6 +2,7 @@ import { TAU, clamp, randomBetween } from './math.js';
 import { createAudio, vibrate } from './audio.js';
 import { createBossFight } from './boss-fight.js';
 import { bindControls, releaseAll } from './controls.js';
+import { createTrigger } from './trigger.js';
 import { bindTouch, steerX, steerY } from './touch.js';
 import { createSession } from './session.js';
 import { loadHighScore, saveHighScore } from './high-score.js';
@@ -49,10 +50,15 @@ export function createArcade({ name, art, cell, ink, font, sound, bestiary, text
   let banner = null;
   let shakeFor = 0;
   let isReady = false;
+  let elapsed = 0;
+  const trigger = createTrigger();
 
   arcade.isAlive = () => arcade.respawnIn <= 0;
   arcade.isVulnerable = () => arcade.isAlive() && arcade.invulnerableFor <= 0;
-  arcade.isFiring = () => Boolean(arcade.held.fire || touch.isFiring);
+  arcade.isFiring = () => Boolean(arcade.held.fire || touch.isActive);
+  /** For games where every press fires: the charge of each shot due now. */
+  arcade.pullTrigger = () => trigger.pull(elapsed, arcade.isFiring(), touch.takePresses());
+  arcade.charge = () => trigger.charge;
   arcade.direction = () => {
     const [x, y] = [steerX(arcade.held), steerY(arcade.held)];
     // Two keys at once are not faster than one.
@@ -88,6 +94,7 @@ export function createArcade({ name, art, cell, ink, font, sound, bestiary, text
     updateHud();
     releaseAll(arcade.held);
     touch.reset();
+    trigger.reset();
     session.setMode(mode, arcade.level);
     const content = overlayFor(mode);
     byId('overlay').hidden = mode === 'play';
@@ -300,6 +307,7 @@ export function createArcade({ name, art, cell, ink, font, sound, bestiary, text
   function frame(now) {
     const dt = Math.min(0.033, (now - (frame.last ?? now)) / 1000);
     frame.last = now;
+    elapsed = dt;
     if (arcade.mode !== 'pause' && !session.isHolding(dt)) {
       update(touch.warp(dt));
     }

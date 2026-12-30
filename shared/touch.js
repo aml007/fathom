@@ -14,6 +14,8 @@ const WAITING_PACE = 0.22;
 const WAITING_RESERVE = 1.1;
 const RESERVE_REFILL = 0.7;
 const EASE = 14;
+/** Quick taps lift the finger too, but they should not slow anything down. */
+const WAITING_DELAY = 0.18;
 
 export const steerX = (held) => held.right - held.left;
 export const steerY = (held) => held.down - held.up;
@@ -39,8 +41,8 @@ function buzz() {
  * the hand never has to cover the ship. Slow fingers are precise and quick ones
  * go further. Every finger steers, so one thumb can take over from the other.
  *
- * When the last finger leaves, time slows down for a moment: there is room to
- * place the thumb again without being punished for it.
+ * When the last finger leaves, time soon slows down for a moment: there is room
+ * to place the thumb again without being punished for it.
  *
  * getWidth   width of the field in game units
  * onMove     receives the travel in game units
@@ -54,6 +56,8 @@ export function bindTouch({ audio, isPlaying, getWidth, onMove, canWait = () => 
   const strip = document.getElementById('strip');
   const fingers = new Map();
   let isEngaged = false;
+  let liftedFor = 0;
+  let presses = 0;
   let reserve = WAITING_RESERVE;
   let pace = 1;
 
@@ -77,6 +81,7 @@ export function bindTouch({ audio, isPlaying, getWidth, onMove, canWait = () => 
     const isSecond = fingers.size > 0;
     fingers.set(pointerId, { x, y, isMouse, isSecond, speed: 0, travel: 0, at: timeStamp, start: performance.now() });
     isEngaged = !isMouse;
+    presses++;
     try {
       cabinet.setPointerCapture(pointerId);
     } catch {
@@ -131,13 +136,16 @@ export function bindTouch({ audio, isPlaying, getWidth, onMove, canWait = () => 
     get isActive() {
       return fingers.size > 0;
     },
-    /** Ships keep firing by themselves while the thumb is being placed again. */
-    get isFiring() {
-      return fingers.size > 0 || isEngaged;
+    /** Presses since the last call, even those that began and ended between two frames. */
+    takePresses() {
+      const count = presses;
+      presses = 0;
+      return count;
     },
     /** Turns real time into game time. Call it once per frame. */
     warp(dt) {
-      const isWaiting = isEngaged && !fingers.size && reserve > 0 && isPlaying() && canWait();
+      liftedFor = fingers.size ? 0 : liftedFor + dt;
+      const isWaiting = isEngaged && liftedFor > WAITING_DELAY && reserve > 0 && isPlaying() && canWait();
       if (isWaiting) {
         reserve -= dt;
       } else if (fingers.size) {
@@ -150,6 +158,7 @@ export function bindTouch({ audio, isPlaying, getWidth, onMove, canWait = () => 
     reset() {
       fingers.clear();
       isEngaged = false;
+      liftedFor = presses = 0;
       reserve = WAITING_RESERVE;
       pace = 1;
       settle();

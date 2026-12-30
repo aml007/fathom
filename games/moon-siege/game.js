@@ -528,7 +528,7 @@ function update(dt) {
   introTimer -= dt;
   powerTimer -= dt;
   playerX = clamp(playerX + steerX(held) * 105 * dt, 12, width - 12);
-  if (held.fire || touch.isFiring) {
+  if (held.fire || touch.isActive) {
     shoot();
   }
   // march: one row at a time, bottom to top; the fewer left, the faster

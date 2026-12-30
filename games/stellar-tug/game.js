@@ -517,7 +517,7 @@ function update(dt) {
     }
   } else {
     playerX = clamp(playerX + steerX(held) * 125 * dt, halfWidth() + 3, width - halfWidth() - 3);
-    if (!docking && intermissionTimer <= 0 && (held.fire || touch.isFiring)) {
+    if (!docking && intermissionTimer <= 0 && (held.fire || touch.isActive)) {
       shoot();
     }
   }

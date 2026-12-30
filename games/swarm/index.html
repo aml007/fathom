@@ -25,15 +25,18 @@
     <link rel="manifest" href="../../manifest.webmanifest" />
     <link rel="apple-touch-icon" href="../../assets/images/icon-192.png" />
     <link rel="icon" href="../../assets/images/icon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="../../assets/styles/play.css?v=13" />
-    <link rel="stylesheet" href="style.css?v=13" />
-    <script type="module" src="game.js?v=13"></script>
+    <link rel="stylesheet" href="../../assets/styles/play.css?v=14" />
+    <link rel="stylesheet" href="style.css?v=14" />
+    <script type="module" src="game.js?v=14"></script>
   </head>
   <body>
     <section class="side" aria-labelledby="how-title">
       <h2 id="how-title">Cómo se juega</h2>
       <ul>
-        <li><kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> para moverte, <kbd>Espacio</kbd> para disparar.</li>
+        <li>
+          <kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> para moverte, <kbd>Espacio</kbd> para disparar. Si esperas
+          antes de pulsarlo, cargas un rayo.
+        </li>
         <li>Rompe un grupo de cinco antes de que cierre su anillo: ganas una resonancia.</li>
         <li>La semilla suelta dos astillas al romperse.</li>
         <li>El espejo cerrado devuelve el disparo; espera a que se abra.</li>
@@ -77,10 +80,13 @@
           <div id="bestiary"></div>
           <p id="overlay-text">
             <span class="hint-touch"
-              >Desliza el dedo por donde quieras: la nave copia tu gesto y dispara sola. Si lo levantas, el tiempo te
-              espera un instante.</span
-            ><span class="hint-keys">Muévete con las flechas y dispara con Espacio.</span> Rompe un grupo entero antes
-            de que cierre su anillo y tu próximo disparo saltará de cristal en cristal.
+              >Desliza para volar. Cada vez que apoyas el dedo, disparas: a toques, una ráfaga; si esperas, un
+              rayo.</span
+            ><span class="hint-keys"
+              >Muévete con las flechas. Cada pulsación de Espacio dispara: a golpes, una ráfaga; si esperas, un
+              rayo.</span
+            >
+            Rompe un grupo antes de que cierre su anillo y tu próximo rayo recorrerá el siguiente entero.
           </p>
           <div class="overlay-actions">
             <button id="start-button">Entrar</button><button id="restart-button" hidden>Empezar de nuevo</button
@@ -90,8 +96,8 @@
       </section>
       <div id="touch">
         <div id="strip" aria-hidden="true">
-          <span>Desliza para volar y disparar</span><i class="to-left"></i><i class="to-right"></i><i class="to-top"></i
-          ><i class="to-bottom"></i>
+          <span>Desliza para volar. Toca para disparar</span><i class="to-left"></i><i class="to-right"></i
+          ><i class="to-top"></i><i class="to-bottom"></i>
         </div>
       </div>
     </main>

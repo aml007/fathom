@@ -132,8 +132,8 @@ export function createBossFight(host) {
       (part, i) => part.health > 0 && near(x, y, [...boss.definition.place(boss, i), part.radius], margin),
     );
 
-  /** Returns true when the shot is spent. */
-  function hit({ x, y }, amount = 1) {
+  /** Returns true when the shot is spent. Piercing shots ignore armour while the boss has a weak point open. */
+  function hit({ x, y, isPiercing }, amount = 1) {
     const target = debris.find((item) => near(x, y, [item.x, item.y, item.radius], 3));
     if (target) {
       target.health -= amount;
@@ -153,14 +153,15 @@ export function createBossFight(host) {
       damagePart(part, amount);
       return true;
     }
-    if (boss.definition.weak(boss).some((circle) => near(x, y, circle, 2))) {
+    const weak = boss.definition.weak(boss);
+    if (weak.some((circle) => near(x, y, circle, 2))) {
       hurt(amount);
       return true;
     }
     if (boss.definition.armour?.(boss).some((circle) => near(x, y, circle))) {
       host.burst(x, y, '#ffffff', 2);
       host.tone(1500, 1400, 0.03, 'square', 0.02);
-      return true;
+      return !(isPiercing && weak.length);
     }
     return false;
   }
