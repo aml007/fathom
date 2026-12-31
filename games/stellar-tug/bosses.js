@@ -9,7 +9,7 @@ const line = (x1, y1, x2, y2) => (c) => (c.moveTo(x1, y1), c.lineTo(x2, y2));
 const freighter = {
   name: 'El Carguero',
   hint: 'Vacía sus tres contenedores',
-  health: 9,
+  health: 14,
   points: 2500,
   colour: '#ff9d3c',
   rest: 1.05,
@@ -80,7 +80,7 @@ const freighter = {
 const magnet = {
   name: 'La Grúa Imán',
   hint: 'Dispárale cuando tire de ti',
-  health: 14,
+  health: 20,
   points: 3000,
   colour: '#c79bff',
   rest: 1.1,
@@ -156,7 +156,7 @@ const magnet = {
 const beacon = {
   name: 'El Faro Errante',
   hint: 'Busca el lado oscuro',
-  health: 19,
+  health: 26,
   points: 3500,
   colour: '#ffe08a',
   rest: 1.4,

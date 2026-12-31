@@ -65,7 +65,7 @@ const collector = {
 const dynamo = {
   name: 'La Dinamo',
   hint: 'Siempre queda una franja libre',
-  health: 40,
+  health: 50,
   points: 3500,
   colour: '#8fd3f2',
   rest: 1.6,
@@ -121,7 +121,7 @@ const dynamo = {
 const manta = {
   name: 'La Manta Solar',
   hint: 'El ojo se abre al alzar las alas',
-  health: 20,
+  health: 34,
   points: 4000,
   colour: '#c08af5',
   rest: 1.3,

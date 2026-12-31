@@ -2,13 +2,14 @@ import { TAU, clamp, randomBetween } from '../../shared/math.js';
 import { createAudio, vibrate } from '../../shared/audio.js';
 import { bindControls, releaseAll } from '../../shared/controls.js';
 import { bindTouch, steerX } from '../../shared/touch.js';
+import { createGunner, drawForming } from '../../shared/gunner.js';
 import { createSession } from '../../shared/session.js';
 import { loadHighScore, saveHighScore } from '../../shared/high-score.js';
 import { createRoute, pointAlong } from '../../shared/routes.js';
 import { createBossFight } from '../../shared/boss-fight.js';
 import { BOSSES } from './bosses.js';
 import { SONG } from './song.js';
-import { ART, shape } from './sprites.js';
+import { ART, dot, poly, shape } from './sprites.js';
 
 const byId = (i) => document.getElementById(i),
   canvas = byId('screen'),
@@ -187,15 +188,17 @@ let mode = 'title',
 
 highScore = loadHighScore('abyssal');
 
+const HUNTER_POWER = 4;
+
 let enemies = [],
   spawnQueue = [],
   shots = [],
+  hunters = [],
   inkShots = [],
   pearls = [],
   particles = [],
   floatingTexts = [],
   playerX = width / 2,
-  cooldown = 0,
   invulnerableFor = 0,
   respawnTimer = 0,
   intermissionTimer = 0,
@@ -214,6 +217,7 @@ const held = {
   left: 0,
   right: 0,
   fire: 0,
+  charge: 0,
 };
 
 const playerY = () => height - 22;
@@ -268,6 +272,7 @@ function startWave() {
   enemies = [];
   spawnQueue = [];
   shots = [];
+  hunters = [];
   inkShots = [];
   pearls = [];
   introTimer = 1.7;
@@ -298,7 +303,7 @@ function startWave() {
       t += 2.7;
     });
   } else {
-    banner = ['Banco ' + level, level === 1 ? 'Mantén pulsado para disparar' : ''];
+    banner = ['Banco ' + level, level === 1 ? 'Toca rápido para disparar más' : ''];
     const slots = formation()
         .flatMap(([k, n], r) =>
           Array.from(
@@ -360,6 +365,7 @@ function setMode(m) {
   updateHud();
   releaseAll(held);
   touch.reset();
+  gunner.reset();
   session.setMode(m, level);
   const T = {
     pause: ['Pausa', 'El batiscafo aguanta la presión.', 'Seguir'],
@@ -454,8 +460,8 @@ function fireInk(e) {
   });
 }
 
-function damageEnemy(e) {
-  e.hp--;
+function damageEnemy(e, power = 1) {
+  e.hp -= power;
   if (e.hp > 0) {
     e.swollen = true;
     e.flash = 0.1;
@@ -500,6 +506,7 @@ function hitPlayer() {
   spawnParticles(playerX, playerY(), '#f07a35', 40);
   inkShots = [];
   shots = [];
+  hunters = [];
   fight.clearHazards();
   doubleTimer = false;
   pearlCount = 0;
@@ -507,10 +514,9 @@ function hitPlayer() {
 }
 
 function shoot() {
-  if (cooldown > 0 || shots.length >= (doubleTimer ? 6 : 3)) {
+  if (shots.length >= (doubleTimer ? 10 : 6)) {
     return;
   }
-  cooldown = 0.24;
   (doubleTimer ? [-5, 5] : [0]).forEach((o) =>
     shots.push({
       x: playerX + o,
@@ -521,6 +527,75 @@ function shoot() {
 }
 
 /** From the second wave on, eels cross the water under the shoal and spark downwards. */
+/** The strong shot: a torpedo that looks for its prey, and for another one after that. */
+function releaseHunter(charge) {
+  const bites = Math.ceil(charge * 3);
+  hunters.push({
+    x: playerX,
+    y: playerY() - 14,
+    angle: -Math.PI / 2,
+    charge,
+    bites,
+    life: 3.2,
+    wake: [],
+    bitten: new Set(),
+  });
+  tone(160, 520, 0.4, 'triangle', 0.09);
+  noise(0.2, 600);
+}
+
+/** Where the hunter wants to go: the closest prey, or the open weak point of a boss. */
+function findPrey({ x, y, bitten }) {
+  const { boss } = fight;
+  if (boss) {
+    const [weak] = boss.definition.weak(boss);
+    return weak ? { x: weak[0], y: weak[1] } : boss;
+  }
+  const distanceTo = (e) => Math.hypot(e.x - x, e.y - y);
+  const [prey] = enemies.filter((e) => !e.gone && !bitten.has(e)).sort((a, b) => distanceTo(a) - distanceTo(b));
+  return prey;
+}
+
+function updateHunters(dt) {
+  hunters = hunters.filter((hunter) => {
+    const prey = findPrey(hunter);
+    if (prey) {
+      const wanted = Math.atan2(prey.y - hunter.y, prey.x - hunter.x);
+      const turn = Math.atan2(Math.sin(wanted - hunter.angle), Math.cos(wanted - hunter.angle));
+      hunter.angle += clamp(turn, -7 * dt, 7 * dt);
+    }
+    hunter.life -= dt;
+    hunter.wake.unshift([hunter.x, hunter.y]);
+    hunter.wake.length = Math.min(hunter.wake.length, 12);
+    for (let k = 0; k < 2; k++) {
+      hunter.x += Math.cos(hunter.angle) * 100 * dt;
+      hunter.y += Math.sin(hunter.angle) * 100 * dt;
+      const e = enemies.find(
+        (candidate) =>
+          !candidate.gone &&
+          !hunter.bitten.has(candidate) &&
+          Math.hypot(candidate.x - hunter.x, candidate.y - hunter.y) < 13,
+      );
+      if (e) {
+        hunter.bitten.add(e);
+        hunter.bites--;
+        if (damageEnemy(e, 2)) {
+          e.gone = 1;
+        }
+      }
+      const isPiercing = hunter.charge === 1;
+      if (
+        hunter.bites <= 0 ||
+        fight.hit({ x: hunter.x, y: hunter.y, isPiercing }, Math.ceil(hunter.charge * HUNTER_POWER))
+      ) {
+        spawnParticles(hunter.x, hunter.y, '#ffe08a', 12);
+        return false;
+      }
+    }
+    return hunter.life > 0 && hunter.y > -30;
+  });
+}
+
 function updateEels(dt) {
   if (level < 2 || isBonusWave || isBossWave() || spawnQueue.length || respawnTimer > 0) {
     return;
@@ -558,8 +633,8 @@ function update(dt) {
     return;
   }
   invulnerableFor -= dt;
-  cooldown -= dt;
   introTimer -= dt;
+  const due = gunner.pull(dt);
   if (respawnTimer > 0) {
     respawnTimer -= dt;
     if (respawnTimer <= 0) {
@@ -573,8 +648,13 @@ function update(dt) {
     }
   } else {
     playerX = clamp(playerX + steerX(held) * 125 * dt, 12, width - 12);
-    if ((held.fire || touch.isActive) && intermissionTimer <= 0) {
-      shoot();
+    if (intermissionTimer <= 0) {
+      for (let i = 0; i < due.shots; i++) {
+        shoot();
+      }
+      if (due.released) {
+        releaseHunter(due.released);
+      }
     }
   }
   if (intermissionTimer > 0) {
@@ -721,6 +801,7 @@ function update(dt) {
     }
     return true;
   });
+  updateHunters(dt);
   enemies = enemies.filter((e) => !e.gone);
   inkShots = inkShots.filter((b) => {
     b.x += b.vx * dt;
@@ -772,6 +853,22 @@ function update(dt) {
 }
 
 // Rendering
+function drawHunter({ x, y, angle, charge, wake }) {
+  wake.forEach(([wakeX, wakeY], i) => dot(ctx, wakeX, wakeY, 2.6 * (1 - i / 12), '#ffe08a66'));
+  const size = 0.45 + charge * 0.75;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.scale(size, size);
+  const wag = Math.sin(time * 26) * 3;
+  shape(ctx, '#f07a35', poly(-8, 0, -15, -6 + wag, -13, wag * 0.6, -15, 6 + wag));
+  shape(ctx, '#ffe08a', (c) => c.ellipse(0, 0, 11, 5.4, 0, 0, TAU));
+  shape(ctx, '#f07a35', poly(-3, -5, 2, -9, 4, -4));
+  dot(ctx, 6, -1.2, 1.9, '#0b2a33');
+  dot(ctx, 6.6, -1.7, 0.7, '#fff');
+  ctx.restore();
+}
+
 let backdrop;
 
 function paintBackdrop() {
@@ -905,6 +1002,7 @@ function draw() {
     for (const s of shots) {
       drawSprite('torpedo', 0, s.x, s.y);
     }
+    hunters.forEach(drawHunter);
     for (const b of inkShots) {
       drawSprite('ink', 0, b.x, b.y);
     }
@@ -912,6 +1010,12 @@ function draw() {
   if (respawnTimer <= 0 && mode !== 'over' && !(mode === 'play' && invulnerableFor > 0 && ((time * 9) | 0) % 2)) {
     const y = playerY() + (reducedMotion ? 0 : Math.sin(time * 2) * 0.8);
     drawSprite('sub', 0, playerX, y);
+    if (gunner.charge > 0) {
+      const beat = reducedMotion ? 0 : time;
+      const pulse = gunner.charge === 1 ? Math.sin(beat * 20) * 0.05 : 0;
+      drawForming(ctx, playerX, y - 20, gunner.charge, beat, '#ffe08a');
+      drawHunter({ x: playerX, y: y - 20, angle: -Math.PI / 2, charge: gunner.charge * 0.8 + pulse, wake: [] });
+    }
     if (doubleTimer) {
       ctx.fillStyle = '#ffe08a';
       for (const o of [-5, 5]) {
@@ -994,6 +1098,7 @@ function resize() {
   if (turned) {
     inkShots = [];
     shots = [];
+    hunters = [];
     enemies.forEach((e) => {
       if (e.pass) {
         e.gone = 1;
@@ -1021,7 +1126,10 @@ const touch = bindTouch({
       playerX = clamp(playerX + dx, 12, width - 12);
     }
   },
+  onSecond: () => true,
 });
+
+const gunner = createGunner({ held, audio, getTouch: () => touch, heldPace: 0.32 });
 
 function togglePause() {
   if (mode === 'play') {

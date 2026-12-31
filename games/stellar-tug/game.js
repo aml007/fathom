@@ -2,6 +2,7 @@ import { TAU, clamp, pick, randomBetween } from '../../shared/math.js';
 import { createAudio, vibrate } from '../../shared/audio.js';
 import { bindControls, releaseAll } from '../../shared/controls.js';
 import { bindTouch, steerX } from '../../shared/touch.js';
+import { createGunner, drawForming } from '../../shared/gunner.js';
 import { createSession } from '../../shared/session.js';
 import { loadHighScore, saveHighScore } from '../../shared/high-score.js';
 import { createBossFight } from '../../shared/boss-fight.js';
@@ -81,13 +82,13 @@ highScore = loadHighScore('stellar-tug');
 let moduleCount = 0,
   enemies = [],
   shots = [],
+  cables = [],
   enemyShots = [],
   rocks = [],
   particles = [],
   floatingTexts = [],
   docking = null,
   playerX = width / 2,
-  cooldown = 0,
   invulnerableFor = 0,
   respawnTimer = 0,
   intermissionTimer = 0,
@@ -102,6 +103,7 @@ const held = {
     left: 0,
     right: 0,
     fire: 0,
+    charge: 0,
   },
   playerY = () => height - 38,
   difficulty = () => 1 + Math.min(level - 1, 14) * 0.045,
@@ -149,6 +151,7 @@ const halfWidth = () => (moduleCount ? 19 : 9);
 function startWave() {
   enemies = [];
   shots = [];
+  cables = [];
   enemyShots = [];
   rocks = [];
   fight.clear();
@@ -269,6 +272,7 @@ function setMode(m) {
   updateHud();
   releaseAll(held);
   touch.reset();
+  gunner.reset();
   wasDragging = false;
   session.setMode(m, level);
   wasFiring = 0;
@@ -351,12 +355,12 @@ function fireAtPlayer(x, y, v = 82) {
   fireAt(x, y, Math.sin(a) * v * difficulty(), Math.cos(a) * v * difficulty());
 }
 
-function damageEnemy(e) {
-  if (e.k === 'satellite' && !e.open) {
+function damageEnemy(e, power = 1) {
+  if (e.k === 'satellite' && !e.open && power === 1) {
     tone(1500, 1400, 0.04, 'square', 0.03);
     return;
   }
-  e.hp--;
+  e.hp -= power;
   if (e.hp > 0) {
     tone(400, 300, 0.07);
     e.f = 0.1;
@@ -421,15 +425,15 @@ function hitPlayer() {
   spawnParticles(playerX, playerY(), 34, '#f7c325', 120);
   enemyShots = [];
   shots = [];
+  cables = [];
   fight.clearHazards();
   respawnTimer = 1.5;
 }
 
 function shoot() {
-  if (cooldown > 0 || shots.length >= 3 + moduleCount * 3) {
+  if (shots.length >= 6 + moduleCount * 5) {
     return;
   }
-  cooldown = 0.25;
   const y = playerY() - 14;
   shots.push({
     x: playerX,
@@ -452,6 +456,32 @@ function shoot() {
     });
   }
   tone(moduleCount > 2 ? 520 : 760, 200, 0.09, 'square', 0.03);
+}
+
+/** The strong shot: two weights fly apart and the taut cable between them sweeps the lane. */
+function throwCable(charge) {
+  cables.push({ x: playerX, y: playerY() - 18, half: 4, charge, struck: new Set(), hasStruckBoss: false });
+  tone(120, 480, 0.35, 'sawtooth', 0.05);
+  noise(0.2, 1200);
+}
+
+function updateCables(dt) {
+  for (const cable of cables) {
+    cable.y -= 210 * dt;
+    cable.half += (14 + cable.charge * 40 - cable.half) * Math.min(1, dt * 6);
+    const power = 1 + Math.ceil(cable.charge * 3);
+    for (const e of enemies) {
+      const isCaught = Math.abs(e.x - cable.x) < cable.half + 10 && Math.abs(e.y - cable.y) < 12;
+      if (!e.gone && !cable.struck.has(e) && isCaught) {
+        cable.struck.add(e);
+        damageEnemy(e, power);
+      }
+    }
+    for (let x = -cable.half; x <= cable.half && !cable.hasStruckBoss; x += 6) {
+      cable.hasStruckBoss = fight.blast(cable.x + x, cable.y, 3, power);
+    }
+  }
+  cables = cables.filter(({ y }) => y > -12);
 }
 
 function launchHook() {
@@ -502,8 +532,8 @@ function update(dt) {
   wasFiring = held.fire;
   wasDragging = touch.isActive;
   invulnerableFor -= dt;
-  cooldown -= dt;
   introTimer -= dt;
+  const due = gunner.pull(dt);
   if (respawnTimer > 0) {
     respawnTimer -= dt;
     if (respawnTimer <= 0) {
@@ -517,8 +547,13 @@ function update(dt) {
     }
   } else {
     playerX = clamp(playerX + steerX(held) * 125 * dt, halfWidth() + 3, width - halfWidth() - 3);
-    if (!docking && intermissionTimer <= 0 && (held.fire || touch.isActive)) {
-      shoot();
+    if (!docking && intermissionTimer <= 0) {
+      for (let i = 0; i < due.shots; i++) {
+        shoot();
+      }
+      if (due.released) {
+        throwCable(due.released);
+      }
     }
   }
   if (intermissionTimer > 0) {
@@ -716,6 +751,7 @@ function update(dt) {
     }
     return true;
   });
+  updateCables(dt);
   enemies = enemies.filter((e) => !e.gone);
   enemyShots = enemyShots.filter((b) => {
     b.x += b.vx * dt;
@@ -755,6 +791,7 @@ function updateDocking(dt, go) {
   const d = docking,
     m = d.m;
   shots = [];
+  cables = [];
   d.wait -= dt;
   if (d.got) {
     // reel in and dock the module
@@ -828,6 +865,20 @@ function updateDocking(dt, go) {
 }
 
 // Rendering
+function drawCable(x, y, half, weight) {
+  const hum = reducedMotion ? 0 : Math.sin(time * 50) * 1.2;
+  const span = (c) => {
+    c.moveTo(x - half, y);
+    c.quadraticCurveTo(x, y + 5 + hum, x + half, y);
+  };
+  shape(ctx, null, span, 6, '#4fe0c055');
+  shape(ctx, null, span, 2, '#dffff6');
+  for (const side of [-1, 1]) {
+    dot(ctx, x + side * half, y, weight, '#f7c325', 1.4, '#1a0f20');
+    dot(ctx, x + side * half - weight * 0.25, y - weight * 0.25, weight * 0.3, '#fff');
+  }
+}
+
 let backdrop;
 
 function paintBackdrop() {
@@ -967,6 +1018,7 @@ function draw() {
     for (const s of shots) {
       drawSprite(s.big ? 'drillBolt' : 'bolt', 0, s.x, s.y);
     }
+    cables.forEach(({ x, y: cableY, half }) => drawCable(x, cableY, half, 5));
     for (const b of enemyShots) {
       drawSprite('orb', 0, b.x, b.y);
     }
@@ -984,6 +1036,12 @@ function draw() {
       drawSprite('sidePod', 0, playerX + 14, y);
     }
     drawSprite('tug', (time * 12) & 1, playerX, y);
+    if (gunner.charge > 0) {
+      const beat = reducedMotion ? 0 : time;
+      const lift = y - (moduleCount > 2 ? 34 : 24);
+      drawForming(ctx, playerX, lift, gunner.charge, beat, '#4fe0c0');
+      drawCable(playerX, lift, 3 + gunner.charge * 11, 2 + gunner.charge * 2.5);
+    }
     if (moduleCount > 2) {
       drawSprite('drillPod', 0, playerX, y - 15);
     }
@@ -1062,6 +1120,7 @@ function resize() {
   if (turned) {
     enemyShots = [];
     shots = [];
+    cables = [];
     if (mode === 'play') {
       setMode('pause');
     }
@@ -1080,7 +1139,10 @@ const touch = bindTouch({
       playerX = clamp(playerX + dx, halfWidth() + 3, width - halfWidth() - 3);
     }
   },
+  onSecond: () => true,
 });
+
+const gunner = createGunner({ held, audio, getTouch: () => touch, heldPace: 0.34, canCharge: () => !docking });
 
 function togglePause() {
   if (mode === 'play') {

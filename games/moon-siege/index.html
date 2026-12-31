@@ -25,15 +25,16 @@
     <link rel="manifest" href="../../manifest.webmanifest" />
     <link rel="apple-touch-icon" href="../../assets/images/icon-192.png" />
     <link rel="icon" href="../../assets/images/icon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="../../assets/styles/play.css?v=16" />
-    <link rel="stylesheet" href="style.css?v=16" />
-    <script type="module" src="game.js?v=16"></script>
+    <link rel="stylesheet" href="../../assets/styles/play.css?v=17" />
+    <link rel="stylesheet" href="style.css?v=17" />
+    <script type="module" src="game.js?v=17"></script>
   </head>
   <body>
     <section class="side" aria-labelledby="how-title">
       <h2 id="how-title">Cómo se juega</h2>
       <ul>
         <li><kbd>←</kbd> <kbd>→</kbd> para moverte, <kbd>Espacio</kbd> para disparar.</li>
+        <li><kbd>X</kbd> prepara un obús que vuela sobre los asteroides y estalla. Suéltala para lanzarlo.</li>
         <li>Los asteroides paran las balas, también las tuyas.</li>
         <li>La blindada aguanta dos impactos.</li>
         <li>La saltarina deja la fila y baja hacia ti en tres saltos.</li>
@@ -76,10 +77,13 @@
           <div id="bestiary"></div>
           <p id="overlay-text">
             <span class="hint-touch"
-              >Desliza el dedo por donde quieras: el vehículo copia tu gesto y dispara solo. Si lo levantas, deja de
-              disparar.</span
-            ><span class="hint-keys">Muévete con las flechas y dispara con Espacio.</span> Solo puedes tener un disparo
-            en el aire: apunta bien y cúbrete tras los asteroides.
+              >Desliza para moverte: el vehículo dispara solo. Apoya otro dedo para preparar un obús y levántalo para
+              lanzarlo.</span
+            ><span class="hint-keys"
+              >Muévete con las flechas y dispara con Espacio. Mantén X para preparar un obús y suéltala para
+              lanzarlo.</span
+            >
+            El obús pasa por encima de los asteroides y estalla entre los invasores.
           </p>
           <div class="overlay-actions">
             <button id="start-button">Defender</button><button id="restart-button" hidden>Empezar de nuevo</button
@@ -89,7 +93,7 @@
       </section>
       <div id="touch">
         <div id="strip" aria-hidden="true">
-          <span>Desliza para moverte y disparar</span><i class="to-left"></i><i class="to-right"></i>
+          <span>Un dedo mueve y dispara. Dos preparan el obús</span><i class="to-left"></i><i class="to-right"></i>
         </div>
       </div>
     </main>

@@ -1,11 +1,13 @@
 import { TAU, clamp } from '../../shared/math.js';
 import { createArcade } from '../../shared/arcade.js';
+import { drawForming } from '../../shared/gunner.js';
 import { BOSSES } from './bosses.js';
 import { SONG } from './song.js';
 import { ART, CELL, INK, box, dot, poly, shape } from './sprites.js';
 
 const SCROLL = 34;
 const MAX_WEAPON = 4;
+const MAX_SHOTS = 28;
 const TURRET = { points: 120, health: 5, radius: 11 };
 const TURRET_OFFSETS = [-46, 2, 46];
 const HULL = { width: 84, length: 176 };
@@ -20,8 +22,8 @@ const ENEMY_TYPES = {
 
 let player = { x: 110, y: 260 };
 let weapon = 1;
-let cooldown = 0;
 let shots = [];
+let lances = [];
 let bullets = [];
 let enemies = [];
 let warships = [];
@@ -40,6 +42,7 @@ const arcade = createArcade({
   ink: INK,
   font: "'Black Ops One', 'Arial Black', sans-serif",
   sound: { wave: 'square', volume: 0.05, noiseGain: 0.5, noiseCutoff: 1000 },
+  heldPace: 0.27,
   extraLife: 6000,
   song: SONG,
   bestiary: [
@@ -149,8 +152,9 @@ function spawn({ kind, x, side }) {
 
 function start() {
   weapon = 1;
-  cooldown = nextFrontIn = 0;
+  nextFrontIn = 0;
   shots = [];
+  lances = [];
   bullets = [];
   enemies = [];
   warships = [];
@@ -169,7 +173,7 @@ function move(dx, dy) {
 }
 
 function resize(scaleX, scaleY) {
-  for (const item of [player, ...enemies, ...shots, ...bullets, ...warships]) {
+  for (const item of [player, ...enemies, ...shots, ...lances, ...bullets, ...warships]) {
     item.x *= scaleX;
     item.y *= scaleY;
   }
@@ -180,10 +184,9 @@ function resize(scaleX, scaleY) {
 /* ---------- Combat ---------- */
 
 function shoot() {
-  if (cooldown > 0) {
+  if (shots.length >= MAX_SHOTS) {
     return;
   }
-  cooldown = 0.17;
   const patterns = [
     [[0, 0]],
     [
@@ -206,6 +209,44 @@ function shoot() {
     shots.push({ x: player.x + offset, y: player.y - 16, angle });
   }
   audio.tone(760, 300, 0.08, 'square', 0.025);
+}
+
+/** The strong shot: a lance that goes through everything in its way, plates included. */
+function throwLance(charge) {
+  const power = Math.ceil(charge * (4 + weapon * 2));
+  lances.push({ x: player.x, y: player.y - 22, charge, power, struck: new Set() });
+  arcade.burst(player.x, player.y - 18, '#5fe0d0', 8, 70);
+  arcade.shake(charge === 1 ? 0.12 : 0);
+  audio.tone(900, 120, 0.35, 'sawtooth', 0.05);
+  audio.noise(0.2, 1800);
+}
+
+function updateLances(dt) {
+  lances = lances.filter((lance) => {
+    const reach = 4 + lance.charge * 6;
+    const strike = (target, x, y, radius, hurt) => {
+      if (!lance.struck.has(target) && Math.hypot(x - lance.x, y - lance.y) < radius + reach) {
+        lance.struck.add(target);
+        hurt();
+      }
+    };
+    for (let step = 0; step < 2; step++) {
+      lance.y -= 190 * dt;
+      for (const enemy of enemies.filter(({ isGone }) => !isGone)) {
+        strike(enemy, enemy.x, enemy.y, ENEMY_TYPES[enemy.kind].radius, () => damage(enemy, lance.power));
+      }
+      for (const warship of warships) {
+        for (const turret of warship.turrets.filter(({ health }) => health > 0)) {
+          const [x, y] = turretPosition(warship, turret);
+          strike(turret, x, y, TURRET.radius, () => damageTurret(warship, turret, lance.power));
+        }
+      }
+      if (fight.hit({ x: lance.x, y: lance.y, isPiercing: lance.charge === 1 }, lance.power)) {
+        return false;
+      }
+    }
+    return lance.y > -40;
+  });
 }
 
 function fireAt(x, y, angle, speed = 80) {
@@ -240,9 +281,9 @@ function hit() {
 
 const turretPosition = (warship, { offset }) => [warship.x, warship.y + offset];
 
-function damageTurret(warship, turret) {
+function damageTurret(warship, turret, amount = 1) {
   const [x, y] = turretPosition(warship, turret);
-  turret.health--;
+  turret.health -= amount;
   turret.flash = 0.08;
   audio.tone(320, 240, 0.05, 'triangle', 0.05);
   if (turret.health > 0) {
@@ -272,13 +313,17 @@ function disarm(warship) {
 /* ---------- Simulation ---------- */
 
 function updatePlayer(dt) {
+  const due = arcade.pullTrigger(dt);
   if (!arcade.isAlive()) {
     return;
   }
   const [x, y] = arcade.direction();
   move(x * 135 * dt, y * 135 * dt);
-  if (arcade.isFiring()) {
+  for (let i = 0; i < due.shots; i++) {
     shoot();
+  }
+  if (due.released) {
+    throwLance(due.released);
   }
 }
 
@@ -433,7 +478,6 @@ function updateBullets(dt) {
 }
 
 function update(dt) {
-  cooldown -= dt;
   scrolled += dt * SCROLL;
   updatePlayer(dt);
   if (nextFrontIn > 0) {
@@ -453,6 +497,7 @@ function update(dt) {
   fight.update(dt);
   arcade.setTense(Boolean(fight.boss));
   updateShots(dt);
+  updateLances(dt);
   updateBullets(dt);
 }
 
@@ -548,6 +593,29 @@ function drawWeapon() {
   ctx.globalAlpha = 1;
 }
 
+function drawLance(x, y, charge) {
+  const { ctx } = arcade;
+  const [length, half] = [16 + charge * 22, 2 + charge * 3];
+  shape(ctx, '#5fe0d066', poly(x, y - 8, x - half * 1.8, y + 8, x, y + length * 1.7, x + half * 1.8, y + 8));
+  shape(
+    ctx,
+    '#5fe0d0',
+    poly(x, y - 12, x - half * 1.5, y, x - half * 0.5, y + length, x + half * 0.5, y + length, x + half * 1.5, y),
+  );
+  shape(ctx, '#fff', poly(x, y - 9, x - half * 0.6, y, x, y + length * 0.7, x + half * 0.6, y));
+}
+
+/** The lance grows out of the nose, point first. */
+function drawCharge() {
+  const charge = arcade.charge();
+  if (charge > 0) {
+    const { x, y } = player;
+    const shiver = charge === 1 && !arcade.reducedMotion ? Math.sin(arcade.time * 50) * 0.7 : 0;
+    drawForming(arcade.ctx, x, y - 22, charge, arcade.reducedMotion ? 0 : arcade.time, '#5fe0d0');
+    drawLance(x + shiver, y - 18 - charge * 12, charge * 0.7);
+  }
+}
+
 function draw() {
   const { time } = arcade;
   drawScrolling(ground, 1);
@@ -563,8 +631,10 @@ function draw() {
     arcade.sprite(kind, x, y, { frame, flash: flash > 0 });
   }
   shots.forEach(({ x, y, angle }) => arcade.sprite('shot', x, y, { angle }));
+  lances.forEach(({ x, y, charge }) => drawLance(x, y, charge));
   if (arcade.isPlayerVisible()) {
     arcade.shadow('fighter', player.x + 9, player.y + 15);
+    drawCharge();
     arcade.sprite('fighter', player.x, player.y, { frame: time * 14 });
   }
   bullets.forEach(({ x, y }) => arcade.sprite('bullet', x, y));

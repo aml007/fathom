@@ -13,7 +13,7 @@ function eye(ctx, x, y, radius, look = 0) {
 const medusa = {
   name: 'La Gran Medusa',
   hint: 'Busca el hueco entre los tentáculos',
-  health: 16,
+  health: 20,
   points: 3000,
   colour: '#ff7d9d',
   rest: 1.7,
@@ -83,7 +83,7 @@ const medusa = {
 const moray = {
   name: 'La Morena',
   hint: 'Sale de las paredes: apunta a la cabeza',
-  health: 7,
+  health: 14,
   points: 3500,
   colour: '#f0b429',
   rest: 1.35,
@@ -142,7 +142,7 @@ const moray = {
 const elder = {
   name: 'El Abuelo',
   hint: 'Dispara a la boca abierta',
-  health: 18,
+  health: 28,
   points: 4000,
   colour: '#ffe676',
   rest: 1.4,

@@ -25,15 +25,16 @@
     <link rel="manifest" href="../../manifest.webmanifest" />
     <link rel="apple-touch-icon" href="../../assets/images/icon-192.png" />
     <link rel="icon" href="../../assets/images/icon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="../../assets/styles/play.css?v=16" />
-    <link rel="stylesheet" href="style.css?v=16" />
-    <script type="module" src="game.js?v=16"></script>
+    <link rel="stylesheet" href="../../assets/styles/play.css?v=17" />
+    <link rel="stylesheet" href="style.css?v=17" />
+    <script type="module" src="game.js?v=17"></script>
   </head>
   <body>
     <section class="side" aria-labelledby="how-title">
       <h2 id="how-title">Cómo se juega</h2>
       <ul>
         <li><kbd>←</kbd> <kbd>→</kbd> para moverte, <kbd>Espacio</kbd> para disparar.</li>
+        <li><kbd>X</kbd> tensa un cable que barre todo el carril. Suéltala para lanzarlo.</li>
         <li>Entre rutas, alinéate con el módulo y pulsa Espacio para lanzar el gancho.</li>
         <li>El trompo suelta metralla al romperse: no lo tengas encima.</li>
         <li>La rémora te persigue cuando se descuelga.</li>
@@ -76,10 +77,13 @@
           <div id="bestiary"></div>
           <p id="overlay-text">
             <span class="hint-touch"
-              >Desliza el dedo por donde quieras: el remolcador copia tu gesto y dispara solo. Para pescar un módulo,
-              alinéate y levanta el dedo.</span
-            ><span class="hint-keys">Muévete con las flechas y dispara con Espacio.</span> Cada módulo que pescas entre
-            rutas añade un cañón y encaja un golpe por ti.
+              >Desliza para volar y toca rápido para disparar más. Apoya otro dedo para tensar un cable y levántalo para
+              lanzarlo.</span
+            ><span class="hint-keys"
+              >Muévete con las flechas y dispara a golpes de Espacio. Mantén X para tensar un cable y suéltala para
+              lanzarlo.</span
+            >
+            Entre rutas, alinéate con el módulo y lanza el gancho: cada uno añade un cañón.
           </p>
           <div class="overlay-actions">
             <button id="start-button">Arrancar</button><button id="restart-button" hidden>Empezar de nuevo</button
@@ -89,7 +93,7 @@
       </section>
       <div id="touch">
         <div id="strip" aria-hidden="true">
-          <span>Desliza para moverte y disparar</span><i class="to-left"></i><i class="to-right"></i>
+          <span>Un dedo vuela y dispara. Dos tensan el cable</span><i class="to-left"></i><i class="to-right"></i>
         </div>
       </div>
     </main>

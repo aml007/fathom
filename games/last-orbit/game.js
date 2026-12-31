@@ -2,6 +2,7 @@ import { TAU, clamp, randomBetween } from '../../shared/math.js';
 import { createAudio, vibrate } from '../../shared/audio.js';
 import { bindActionButton, bindControls, releaseAll } from '../../shared/controls.js';
 import { bindTouch, steerX } from '../../shared/touch.js';
+import { createGunner, drawForming } from '../../shared/gunner.js';
 import { createSession } from '../../shared/session.js';
 import { loadHighScore, saveHighScore } from '../../shared/high-score.js';
 import { createBossFight } from '../../shared/boss-fight.js';
@@ -92,8 +93,12 @@ let mode = 'title',
 
 highScore = loadHighScore('last-orbit');
 
+const SATELLITE_POWER = 2;
+
 let enemies = [],
   shots = [],
+  satellites = [],
+  orbitSide = 1,
   enemyShots = [],
   powerCells = [],
   particles = [],
@@ -116,6 +121,7 @@ const held = {
     left: 0,
     right: 0,
     fire: 0,
+    charge: 0,
   },
   playerY = () => height - 36,
   cycle = () => ((level - 1) / 3) | 0,
@@ -209,6 +215,7 @@ const crystalCeiling = () => (sector() === 6 ? (isLandscape ? 88 : 112) : 42);
 function startWave() {
   enemies = [];
   shots = [];
+  satellites = [];
   enemyShots = [];
   powerCells = [];
   fight.clear();
@@ -278,6 +285,7 @@ function setMode(m) {
   updateHud();
   releaseAll(held);
   touch.reset();
+  gunner.reset();
   session.setMode(m, level);
   const T = {
     pause: ['Pausa', 'El enemigo mantiene la posición.', 'Seguir'],
@@ -399,6 +407,7 @@ function hitPlayer() {
   spawnParticles(playerX, playerY(), 40, 130);
   enemyShots = [];
   shots = [];
+  satellites = [];
   fight.clearHazards();
   rapidFireTimer = 0;
   respawnTimer = 1.5;
@@ -414,6 +423,66 @@ function shoot() {
     y: playerY() - 16,
   });
   tone(300, 900, 0.06, 'square', 0.035);
+}
+
+/** The strong shot: a satellite that goes up, turns and comes back, striking on both ways. */
+function launchSatellite(charge) {
+  const bottom = playerY() - 14;
+  // With a boss on screen it turns right on top of it.
+  const top = fight.boss ? fight.boss.y : 26 + (1 - charge) * height * 0.3;
+  satellites.push({
+    x: playerX,
+    y: bottom,
+    centreX: playerX,
+    centreY: (bottom + top) / 2,
+    reachX: 20 + charge * 34,
+    reachY: (bottom - top) / 2,
+    side: orbitSide,
+    angle: 0,
+    charge,
+    struck: new Set(),
+    hasStruckBoss: false,
+  });
+  orbitSide = -orbitSide;
+  tone(260, 1040, 0.4, 'triangle', 0.08);
+  noise(0.15, 1400);
+}
+
+const orbitPoint = ({ centreX, centreY, reachX, reachY, side }, angle) => [
+  clamp(centreX + Math.sin(angle) * reachX * side, 8, width - 8),
+  centreY + Math.cos(angle) * reachY,
+];
+
+function updateSatellites(dt) {
+  satellites = satellites.filter((satellite) => {
+    const { angle } = satellite;
+    // Two steps per frame, so that it never skips a target.
+    for (let k = 0; k < 2; k++) {
+      satellite.angle += (TAU / 1.9 / 2) * dt;
+      [satellite.x, satellite.y] = orbitPoint(satellite, satellite.angle);
+      const reach = 5 + satellite.charge * 6;
+      for (const e of [...enemies]) {
+        const radius = e.k === 'crystal' ? 4 + 14 * SIZE[e.z] : 11;
+        if (!e.gone && !satellite.struck.has(e) && Math.hypot(e.x - satellite.x, e.y - satellite.y) < radius + reach) {
+          satellite.struck.add(e);
+          destroyEnemy(e, satellite.charge > 0.6);
+        }
+      }
+      if (!satellite.hasStruckBoss) {
+        satellite.hasStruckBoss = fight.blast(
+          satellite.x,
+          satellite.y,
+          reach,
+          Math.ceil(satellite.charge * SATELLITE_POWER),
+        );
+      }
+    }
+    if (angle < Math.PI && satellite.angle >= Math.PI) {
+      satellite.struck.clear();
+      satellite.hasStruckBoss = false;
+    }
+    return satellite.angle < TAU;
+  });
 }
 
 function shield() {
@@ -467,6 +536,7 @@ function update(dt) {
   invulnerableFor -= dt;
   cooldown -= dt;
   introTimer -= dt;
+  const due = gunner.pull(dt);
   rapidFireTimer -= dt;
   if (shieldTimer > 0) {
     shieldTimer -= dt;
@@ -495,8 +565,11 @@ function update(dt) {
     }
   } else {
     playerX = clamp(playerX + steerX(held) * (shieldTimer > 0 ? 70 : 125) * dt, 12, width - 12);
-    if ((held.fire || touch.isActive) && intermissionTimer <= 0) {
+    if ((held.fire || touch.isActive) && !gunner.charge && intermissionTimer <= 0) {
       shoot();
+    }
+    if (due.released && intermissionTimer <= 0) {
+      launchSatellite(due.released);
     }
   }
   if (intermissionTimer > 0) {
@@ -658,6 +731,7 @@ function update(dt) {
     }
     return true;
   });
+  updateSatellites(dt);
   enemies = enemies.filter((e) => !e.gone);
   enemyShots = enemyShots.filter((b) => {
     b.x += b.vx * dt;
@@ -714,6 +788,26 @@ function update(dt) {
 }
 
 // Rendering
+function drawSatellite(x, y, charge, turn) {
+  const radius = 2 + charge * 5;
+  dot(ctx, x, y, radius * 1.8, '#ffb43c44');
+  shape(ctx, null, (c) => c.ellipse(x, y, radius * 2, radius * 0.7, turn * 3, 0, TAU), 1.4, '#ffe6b8');
+  dot(ctx, x, y, radius, '#ffb43c');
+  dot(ctx, x - radius * 0.25, y - radius * 0.25, radius * 0.45, '#fff');
+}
+
+function drawOrbit(satellite) {
+  for (let i = 1; i < 14; i++) {
+    const angle = satellite.angle - i * 0.07;
+    if (angle > 0) {
+      ctx.globalAlpha = 0.6 * (1 - i / 14);
+      dot(ctx, ...orbitPoint(satellite, angle), (2 + satellite.charge * 4) * (1 - i / 16), '#ffb43c');
+    }
+  }
+  ctx.globalAlpha = 1;
+  drawSatellite(satellite.x, satellite.y, satellite.charge, satellite.angle);
+}
+
 let backdrop;
 
 function paintBackdrop() {
@@ -796,12 +890,18 @@ function draw() {
     for (const s of shots) {
       drawSprite('laser', 0, s.x, s.y);
     }
+    satellites.forEach(drawOrbit);
     for (const b of enemyShots) {
       drawSprite('orb', 0, b.x, b.y);
     }
   }
   if (respawnTimer <= 0 && mode !== 'over' && !(mode === 'play' && invulnerableFor > 0 && ((time * 9) | 0) % 2)) {
     drawSprite('ship', (time * 12) & 1, playerX, playerY());
+    if (gunner.charge > 0) {
+      const beat = reducedMotion ? 0 : time;
+      drawForming(ctx, playerX, playerY() - 22, gunner.charge, beat, '#ffb43c');
+      drawSatellite(playerX, playerY() - 22, gunner.charge * 0.85, beat);
+    }
     if (shieldTimer > 0) {
       ctx.globalAlpha = shieldTimer < 0.5 && ((time * 14) | 0) % 2 ? 0.35 : 1;
       shape(ctx, '#6fd3f233', (c) => c.arc(playerX, playerY(), 19, 0, TAU), 2, '#6fd3f2');
@@ -905,6 +1005,7 @@ function resize() {
   if (turned) {
     enemyShots = [];
     shots = [];
+    satellites = [];
     powerCells = [];
     if (mode === 'play') {
       setMode('pause');
@@ -925,8 +1026,10 @@ const touch = bindTouch({
     }
   },
   onTap: () => shield(),
-  onSecond: () => shield(),
+  onSecond: () => true,
 });
+
+const gunner = createGunner({ held, audio, getTouch: () => touch });
 
 function togglePause() {
   if (mode === 'play') {

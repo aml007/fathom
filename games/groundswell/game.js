@@ -2,6 +2,7 @@ import { TAU, clamp, pick, randomBetween } from '../../shared/math.js';
 import { createAudio, vibrate } from '../../shared/audio.js';
 import { bindControls, releaseAll } from '../../shared/controls.js';
 import { bindTouch, steerX } from '../../shared/touch.js';
+import { createGunner, drawForming } from '../../shared/gunner.js';
 import { createSession } from '../../shared/session.js';
 import { loadHighScore, saveHighScore } from '../../shared/high-score.js';
 import { createBossFight } from '../../shared/boss-fight.js';
@@ -118,6 +119,7 @@ const held = {
     left: 0,
     right: 0,
     fire: 0,
+    charge: 0,
   },
   surfaceY = () => (isLandscape ? 46 : Math.round(height * 0.2)),
   laneCount = () => (isLandscape ? 4 : 6),
@@ -278,6 +280,7 @@ function setMode(m) {
   updateHud();
   releaseAll(held);
   touch.reset();
+  gunner.reset();
   session.setMode(m, level);
   const T = {
     pause: ['Pausa', 'El mar puede esperar.', 'Seguir'],
@@ -342,7 +345,13 @@ function spawnBubbles(x, y, n, c = '#d9f4ff') {
 
 function dropCharge() {
   const max = doubleTimer > 0 ? 6 : 4;
-  if (mode !== 'play' || cooldown > 0 || respawnTimer > 0 || intermissionTimer > 0 || charges.length >= max) {
+  if (
+    mode !== 'play' ||
+    cooldown > 0 ||
+    respawnTimer > 0 ||
+    intermissionTimer > 0 ||
+    charges.filter(({ size }) => !size).length >= max
+  ) {
     return;
   }
   cooldown = 0.3;
@@ -357,8 +366,20 @@ function dropCharge() {
   tone(260, 90, 0.18, 'triangle', 0.1);
 }
 
+/** The strong shot: a heavy barrel with a much wider blast. */
+function dropBarrel(charge) {
+  if (cooldown > 0) {
+    return;
+  }
+  cooldown = 0.3;
+  chargesUsed++;
+  charges.push({ x: playerX, y: surfaceY() + 7, vx: clamp(playerVelocity * 0.35, -30, 30), size: charge });
+  tone(160, 50, 0.35, 'triangle', 0.13);
+  noise(0.2, 400);
+}
+
 // A blast reaches everything nearby: mines and submarines can chain.
-function blast(x, y, r, own, chain = 0) {
+function blast(x, y, r, own, chain = 0, power = 1) {
   blasts.push({
     x,
     y,
@@ -380,7 +401,7 @@ function blast(x, y, r, own, chain = 0) {
     if (e.gone || Math.abs(e.x - x) > k.w + r - 4 || Math.abs(e.y - y) > k.h + r - 5) {
       continue;
     }
-    e.hp--;
+    e.hp -= power;
     e.f = 0.15;
     if (own && !chain) {
       chargesHit++;
@@ -408,14 +429,14 @@ function blast(x, y, r, own, chain = 0) {
       };
     }
   }
-  if (own && fight.blast(x, y, r) && !chain) {
+  if (own && fight.blast(x, y, r, power) && !chain) {
     chargesHit++;
   }
   if (boss && own) {
     boss.h.forEach((q, i) => {
       const p = hatchPosition(i);
       if (q.hp > 0 && q.open && Math.hypot(p.x - x, p.y - y) < r + 4) {
-        q.hp--;
+        q.hp -= power;
         q.f = 0.15;
         if (!chain) {
           chargesHit++;
@@ -500,6 +521,7 @@ function update(dt) {
   invulnerableFor -= dt;
   cooldown -= dt;
   introTimer -= dt;
+  const due = gunner.pull(dt);
   doubleTimer -= dt;
   if (respawnTimer > 0) {
     respawnTimer -= dt;
@@ -515,8 +537,11 @@ function update(dt) {
     }
   } else {
     playerX = clamp(playerX + steerX(held) * 95 * dt, 24, width - 24);
-    if (held.fire) {
+    if ((held.fire && !gunner.charge) || due.isBrief) {
       dropCharge();
+    }
+    if (due.released && intermissionTimer <= 0) {
+      dropBarrel(due.released);
     }
   }
   const v = (playerX - previousX) / Math.max(dt, 0.001);
@@ -711,7 +736,7 @@ function update(dt) {
     }
   }
   charges = charges.filter((d) => {
-    d.y += 64 * dt;
+    d.y += (d.size ? 78 : 64) * dt;
     d.vx *= 1 - 1.3 * dt;
     d.x = clamp(d.x + d.vx * dt, 4, width - 4);
     const hit =
@@ -720,7 +745,8 @@ function update(dt) {
       ) || mines.some((m) => !m.gone && Math.hypot(m.x - d.x, m.y - d.y) < 11);
     const onBoss = boss && Math.abs(d.x - boss.x) < 72 && d.y > bossDepth() - 14;
     if (hit || onBoss || fight.touches(d.x, d.y, 4) || d.y > height - 10) {
-      blast(d.x, d.y, 16, 1);
+      const size = d.size ?? 0;
+      blast(d.x, d.y, 16 + size * 22, 1, 0, 1 + Math.round(size * 2));
       return false;
     }
     return true;
@@ -760,6 +786,19 @@ function update(dt) {
 }
 
 // Rendering
+function drawBarrel(x, y, size, turn) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(turn);
+  const scale = 0.45 + size * 0.75;
+  ctx.scale(scale, scale);
+  shape(ctx, '#e8553b', box(-6.5, -9, 13, 18, 3), 1.4);
+  shape(ctx, '#ffd23f', box(-6.5, -5.5, 13, 3, 0), 0.01);
+  shape(ctx, '#ffd23f', box(-6.5, 2.5, 13, 3, 0), 0.01);
+  dot(ctx, 0, 0, 2, '#fff6dd');
+  ctx.restore();
+}
+
 let backdrop;
 
 function paintBackdrop() {
@@ -918,7 +957,11 @@ function draw() {
       drawSprite(m.k, m.fuse != null ? (time * 12) & 1 : (time * 3) & 1, m.x, m.y);
     }
     for (const d of charges) {
-      drawSprite('charge', (time * 4) & 1, d.x, d.y);
+      if (d.size) {
+        drawBarrel(d.x, d.y, d.size, time * 3);
+      } else {
+        drawSprite('charge', (time * 4) & 1, d.x, d.y);
+      }
     }
     if (supplyBuoy && (supplyBuoy.t > 2 || (time * 8) & 1)) {
       drawSprite('buoy', 0, supplyBuoy.x, supplyBuoy.y);
@@ -927,6 +970,12 @@ function draw() {
   if (respawnTimer <= 0 && mode !== 'over' && !(mode === 'play' && invulnerableFor > 0 && (time * 9) & 1)) {
     const y = s + (reducedMotion ? 0 : Math.sin(time * 1.8) * 1.2);
     drawSprite('boat', 0, playerX, y, facing, clamp(playerVelocity * facing * -0.0006, -0.08, 0.08));
+    if (gunner.charge > 0) {
+      const beat = reducedMotion ? 0 : time;
+      const swing = gunner.charge === 1 ? Math.sin(beat * 16) * 0.12 : 0;
+      drawForming(ctx, playerX, s + 20, gunner.charge, beat, '#ffd23f');
+      drawBarrel(playerX, s + 20, gunner.charge * 0.9, swing);
+    }
   } else if (respawnTimer > 0 && respawnTimer < 1.7) {
     ctx.globalAlpha = clamp(respawnTimer / 1.2, 0, 1);
     drawSprite('boat', 0, playerX, s + (1.7 - respawnTimer) * 16, facing, 0.5 * (1.7 - respawnTimer));
@@ -960,7 +1009,12 @@ function draw() {
     // charges left and submarines to go
     const max = doubleTimer > 0 ? 6 : 4;
     for (let i = 0; i < max; i++) {
-      shape(ctx, i < max - charges.length ? '#ffd23f' : '#0c223644', box(7 + i * 7, 7, 4.5, 8, 1.2), 0.8);
+      shape(
+        ctx,
+        i < max - charges.filter(({ size }) => !size).length ? '#ffd23f' : '#0c223644',
+        box(7 + i * 7, 7, 4.5, 8, 1.2),
+        0.8,
+      );
     }
     if (waveGoal) {
       ctx.font = `400 9px ${DISPLAY_FONT}`;
@@ -1056,8 +1110,10 @@ const touch = bindTouch({
     }
   },
   onTap: () => dropCharge(),
-  onSecond: () => dropCharge(),
+  onSecond: () => true,
 });
+
+const gunner = createGunner({ held, audio, getTouch: () => touch });
 
 function togglePause() {
   if (mode === 'play') {

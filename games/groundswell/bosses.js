@@ -7,7 +7,7 @@ const line = (x1, y1, x2, y2) => (c) => (c.moveTo(x1, y1), c.lineTo(x2, y2));
 const urchin = {
   name: 'El Erizo',
   hint: 'No dejes que llegue arriba',
-  health: 9,
+  health: 13,
   points: 3500,
   colour: '#e63946',
   rest: 2.2,
@@ -77,7 +77,7 @@ const urchin = {
 const octopus = {
   name: 'El Pulpo de Hierro',
   hint: 'Ataca cuando saque los brazos',
-  health: 8,
+  health: 12,
   points: 4000,
   colour: '#ee86bd',
   rest: 2.7,

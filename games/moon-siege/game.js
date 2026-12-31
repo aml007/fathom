@@ -2,6 +2,7 @@ import { TAU, clamp, pick, randomBetween } from '../../shared/math.js';
 import { createAudio, vibrate } from '../../shared/audio.js';
 import { bindControls, releaseAll } from '../../shared/controls.js';
 import { bindTouch, steerX } from '../../shared/touch.js';
+import { createGunner, drawForming } from '../../shared/gunner.js';
 import { createSession } from '../../shared/session.js';
 import { loadHighScore, saveHighScore } from '../../shared/high-score.js';
 import { createBossFight } from '../../shared/boss-fight.js';
@@ -111,8 +112,12 @@ let mode = 'title',
 
 highScore = loadHighScore('moon-siege');
 
+const SHELL_POWER = 2;
+
 let enemies = [],
   shots = [],
+  shells = [],
+  blooms = [],
   bombs = [],
   particles = [],
   floatingTexts = [],
@@ -139,6 +144,7 @@ const held = {
     left: 0,
     right: 0,
     fire: 0,
+    charge: 0,
   },
   playerY = () => height - (isLandscape ? 25 : 31),
   rockY = () => height - (isLandscape ? 66 : 82);
@@ -308,6 +314,7 @@ function startWave() {
   fight.clear();
   enemies = isBossWave() ? [] : promote(formationSlots().filter((f) => s.f(f.u, f.v)));
   shots = [];
+  shells = [];
   bombs = [];
   courier = null;
   powerCell = null;
@@ -351,6 +358,7 @@ function setMode(m) {
   updateHud();
   releaseAll(held);
   touch.reset();
+  gunner.reset();
   session.setMode(m, level);
   const T = {
     pause: ['Pausa', 'La base sigue en pie.', 'Seguir'],
@@ -427,6 +435,7 @@ function hitPlayer() {
   spawnParticles(playerX, playerY(), 34, '#cfd8de', 110);
   bombs = [];
   shots = [];
+  shells = [];
   fight.clearHazards();
   enemies = enemies.filter((f) => !f.hop);
   powerTimer = 0;
@@ -447,6 +456,54 @@ function shoot() {
     }),
   );
   tone(980, 240, 0.13, 'square', 0.035);
+}
+
+/** The strong shot: a shell that flies over the asteroids and bursts among the invaders. */
+function fireShell(charge) {
+  shells.push({ x: playerX, y: playerY() - 16, charge });
+  tone(180, 60, 0.3, 'triangle', 0.1);
+  noise(0.2, 900);
+  spawnParticles(playerX, playerY() - 14, 8, '#6fe3f2');
+}
+
+function destroyInvader(f, power = 1) {
+  f.hp = (f.hp ?? 1) - power;
+  const { p: points, c: colour } = ENEMY_TYPES[f.t];
+  if (f.hp > 0) {
+    spawnParticles(f.x, f.y, 5, '#dfe9ff', 45);
+    tone(900, 700, 0.06, 'square', 0.03);
+    return;
+  }
+  enemies.splice(enemies.indexOf(f), 1);
+  addScore(points);
+  spawnParticles(f.x, f.y, 11, colour);
+  noise(0.18, 1200);
+  vibrate(12);
+}
+
+function burstShell({ x, y, charge }) {
+  const radius = 14 + charge * 24;
+  blooms.push({ x, y, radius, t: 0.35 });
+  enemies.filter((f) => Math.hypot(f.x - x, f.y - y) < radius + 6).forEach((f) => destroyInvader(f, 2));
+  bombs = bombs.filter((b) => Math.hypot(b.x - x, b.y - y) > radius);
+  shakeTimer = reducedMotion ? 0 : 0.15 * charge;
+  noise(0.4, 700);
+}
+
+function updateShells(dt) {
+  blooms = blooms.filter((bloom) => (bloom.t -= dt) > 0);
+  shells = shells.filter((shell) => {
+    for (let k = 0; k < 2; k++) {
+      shell.y -= 135 * dt;
+      const isContact = enemies.some((f) => Math.abs(f.x - shell.x) < 11 && Math.abs(f.y - shell.y) < 10);
+      const isPiercing = shell.charge === 1;
+      if (isContact || fight.hit({ ...shell, isPiercing }, Math.ceil(shell.charge * SHELL_POWER))) {
+        burstShell(shell);
+        return false;
+      }
+    }
+    return shell.y > -8;
+  });
 }
 
 /** Hoppers leave the ranks and come down in three jumps, always towards the rover. */
@@ -528,8 +585,12 @@ function update(dt) {
   introTimer -= dt;
   powerTimer -= dt;
   playerX = clamp(playerX + steerX(held) * 105 * dt, 12, width - 12);
-  if (held.fire || touch.isActive) {
+  const due = gunner.pull(dt);
+  if ((held.fire || touch.isActive) && !gunner.charge) {
     shoot();
+  }
+  if (due.released) {
+    fireShell(due.released);
   }
   // march: one row at a time, bottom to top; the fewer left, the faster
   if (introTimer <= 0) {
@@ -628,19 +689,7 @@ function update(dt) {
       }
       const i = enemies.findIndex((f) => Math.abs(f.x - s.x) < 9.5 && Math.abs(f.y - s.y) < 8.5);
       if (i >= 0) {
-        const f = enemies[i];
-        if (f.hp > 1) {
-          f.hp--;
-          spawnParticles(f.x, f.y, 5, '#dfe9ff', 45);
-          tone(900, 700, 0.06, 'square', 0.03);
-          return false;
-        }
-        enemies.splice(i, 1);
-        const t = ENEMY_TYPES[f.t];
-        addScore(t.p);
-        spawnParticles(f.x, f.y, 11, t.c);
-        noise(0.18, 1200);
-        vibrate(12);
+        destroyInvader(enemies[i]);
         return false;
       }
       if (fight.hit(s)) {
@@ -666,6 +715,7 @@ function update(dt) {
     }
     return true;
   });
+  updateShells(dt);
   if (!courier) {
     courierTimer -= dt;
     if (courierTimer <= 0 && enemies.length > 3) {
@@ -705,6 +755,7 @@ function update(dt) {
     intermissionTimer = 2.1;
     bombs = [];
     shots = [];
+    shells = [];
     const n = 100 + 50 * level;
     banner = [isBossWave() ? '¡Jefe derribado!' : 'Oleada rechazada', '+' + n + ' puntos'];
     addScore(n);
@@ -713,6 +764,12 @@ function update(dt) {
 }
 
 // Rendering
+function drawShell(x, y, radius) {
+  dot(ctx, x, y, radius * 1.7, '#6fe3f255');
+  dot(ctx, x, y, radius, '#6fe3f2');
+  dot(ctx, x, y - radius * 0.2, radius * 0.55, '#fff');
+}
+
 let backdrop;
 
 function paintBackdrop() {
@@ -798,12 +855,25 @@ function draw() {
     for (const s of shots) {
       drawSprite('bolt', 0, s.x, s.y);
     }
+    shells.forEach(({ x, y, charge }) => drawShell(x, y, 4 + charge * 4));
+    for (const { x, y, radius, t } of blooms) {
+      const open = 1 - t / 0.35;
+      ctx.globalAlpha = Math.min(1, t * 6);
+      dot(ctx, x, y, radius * (0.4 + 0.6 * open), '#6fe3f266', 2.5, '#fff');
+      dot(ctx, x, y, radius * 0.5 * (1 - open), '#fff');
+      ctx.globalAlpha = 1;
+    }
     for (const b of bombs) {
       drawSprite('bomb', 0, b.x, b.y);
     }
   }
   if (respawnTimer <= 0 && mode !== 'over' && !(mode === 'play' && invulnerableFor > 0 && (time * 9) & 1)) {
     drawSprite('rover', 0, playerX, playerY());
+    if (gunner.charge > 0) {
+      const beat = reducedMotion ? 0 : time;
+      drawForming(ctx, playerX, playerY() - 18, gunner.charge, beat, '#6fe3f2');
+      drawShell(playerX, playerY() - 18, 2 + gunner.charge * 5 + (gunner.charge === 1 ? Math.sin(beat * 20) * 0.8 : 0));
+    }
   }
   if (powerTimer > 0 && mode === 'play') {
     ctx.fillStyle = '#6fe3f2';
@@ -882,6 +952,7 @@ function resize() {
     marchRow = 0;
     bombs = [];
     shots = [];
+    shells = [];
     powerCell = courier = null;
     if (mode === 'play') {
       setMode('pause');
@@ -909,7 +980,10 @@ const touch = bindTouch({
       playerX = clamp(playerX + dx, 12, width - 12);
     }
   },
+  onSecond: () => true,
 });
+
+const gunner = createGunner({ held, audio, getTouch: () => touch });
 
 function togglePause() {
   if (mode === 'play') {

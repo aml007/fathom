@@ -251,3 +251,39 @@ test('the X key forms the ray too, and a pause discards it', async ({ page }) =>
   await page.clock.runFor(3500);
   expect(await look()).toEqual([0, 0]);
 });
+
+for (const game of GAMES) {
+  test(`${game}: the strong shot forms with two fingers and teaches itself once`, async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.clock.install();
+    await page.goto(`/games/${game}/index.html`);
+    await page.clock.runFor(300);
+    await page.locator('#start-button').tap();
+    await page.clock.runFor(4200);
+    const coach = page.locator('#coach');
+    await expect(coach).toHaveText('Apoya otro dedo');
+    await expect(coach).toBeVisible();
+    const client = await page.context().newCDPSession(page);
+    const touch = (type, ...xs) =>
+      client.send('Input.dispatchTouchEvent', { type, touchPoints: xs.map((x, id) => ({ x, y: 660, id })) });
+    for (let i = 0; i < 2; i++) {
+      await touch('touchStart', 60);
+      await touch('touchStart', 60, 130);
+      await page.clock.runFor(1200);
+      if (i === 0) {
+        await expect(coach).toHaveText('Levántalo para lanzar');
+      }
+      await touch('touchEnd', 60);
+      await page.clock.runFor(1500);
+      await expect(coach).toBeHidden();
+      await touch('touchEnd');
+    }
+    await page.reload();
+    await page.clock.runFor(300);
+    await page.locator('#start-button').tap();
+    await page.clock.runFor(5000);
+    await expect(coach).toBeHidden();
+    expect(errors).toEqual([]);
+  });
+}

@@ -1,5 +1,3 @@
-/** Pause between shots while the trigger is simply held. */
-const HELD_PACE = 0.4;
 const CHARGE_TIME = 0.9;
 /** Letting go sooner than this gives an ordinary shot. */
 const MIN_CHARGE = 0.2;
@@ -8,7 +6,7 @@ const MIN_CHARGE = 0.2;
  * One rule for fingers and keys: every press fires, and holding keeps a calm
  * fire going. Charging silences both, and letting go releases the strong shot.
  */
-export function createTrigger() {
+export function createTrigger(heldPace = 0.4) {
   let heldFor = 0;
   let isHeld = false;
   let chargedFor = 0;
@@ -21,7 +19,7 @@ export function createTrigger() {
     },
     /**
      * Returns the shots due in this frame, and the charge of the strong one if
-     * it was let go. `presses` counts taps too short to be seen held.
+     * it was let go. `isBrief` marks a charge given up too soon. `presses` counts taps too short to be seen held.
      */
     pull(dt, { isDown, isCharging = false, presses = 0 }) {
       const isPress = isDown && !isHeld;
@@ -34,11 +32,11 @@ export function createTrigger() {
       if (chargedFor > 0) {
         const released = charge();
         chargedFor = heldFor = 0;
-        return released < MIN_CHARGE ? { shots: 1, released: 0 } : { shots: 0, released };
+        return released < MIN_CHARGE ? { shots: 1, released: 0, isBrief: true } : { shots: 0, released };
       }
       let shots = Math.max(presses, Number(isPress));
       heldFor = isDown && !shots ? heldFor + dt : 0;
-      if (heldFor >= HELD_PACE) {
+      if (heldFor >= heldPace) {
         heldFor = 0;
         shots++;
       }

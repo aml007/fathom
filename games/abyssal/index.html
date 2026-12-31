@@ -25,15 +25,16 @@
     <link rel="manifest" href="../../manifest.webmanifest" />
     <link rel="apple-touch-icon" href="../../assets/images/icon-192.png" />
     <link rel="icon" href="../../assets/images/icon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="../../assets/styles/play.css?v=16" />
-    <link rel="stylesheet" href="style.css?v=16" />
-    <script type="module" src="game.js?v=16"></script>
+    <link rel="stylesheet" href="../../assets/styles/play.css?v=17" />
+    <link rel="stylesheet" href="style.css?v=17" />
+    <script type="module" src="game.js?v=17"></script>
   </head>
   <body>
     <section class="side" aria-labelledby="how-title">
       <h2 id="how-title">Cómo se juega</h2>
       <ul>
         <li><kbd>←</kbd> <kbd>→</kbd> para moverte, <kbd>Espacio</kbd> para disparar.</li>
+        <li><kbd>X</kbd> arma un torpedo que persigue a sus presas. Suéltala para lanzarlo.</li>
         <li>Los que bajan en picado valen más y sueltan perlas.</li>
         <li>El globo se hincha con el primer impacto y estalla en púas con el segundo.</li>
         <li>La anguila cruza en zigzag y descarga hacia abajo.</li>
@@ -76,10 +77,13 @@
           <div id="bestiary"></div>
           <p id="overlay-text">
             <span class="hint-touch"
-              >Desliza el dedo por donde quieras: el batiscafo copia tu gesto y dispara solo. Si lo levantas, deja de
-              disparar.</span
-            ><span class="hint-keys">Muévete con las flechas y dispara con Espacio.</span> Derriba a los que bajan en
-            picado y recoge sus perlas: con cinco, torpedo doble.
+              >Desliza para bucear y toca rápido para disparar más. Apoya otro dedo para armar un torpedo cazador y
+              levántalo para soltarlo.</span
+            ><span class="hint-keys"
+              >Muévete con las flechas y dispara a golpes de Espacio. Mantén X para armar un torpedo cazador y suéltala
+              para lanzarlo.</span
+            >
+            Recoge las perlas de los que bajan en picado: con cinco, torpedo doble.
           </p>
           <div class="overlay-actions">
             <button id="start-button">Sumergirse</button><button id="restart-button" hidden>Empezar de nuevo</button
@@ -89,7 +93,7 @@
       </section>
       <div id="touch">
         <div id="strip" aria-hidden="true">
-          <span>Desliza para bucear y disparar</span><i class="to-left"></i><i class="to-right"></i>
+          <span>Un dedo bucea y dispara. Dos arman el cazador</span><i class="to-left"></i><i class="to-right"></i>
         </div>
       </div>
     </main>

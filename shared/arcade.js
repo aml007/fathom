@@ -2,7 +2,7 @@ import { TAU, clamp, randomBetween } from './math.js';
 import { createAudio, vibrate } from './audio.js';
 import { createBossFight } from './boss-fight.js';
 import { bindControls, releaseAll } from './controls.js';
-import { createTrigger } from './trigger.js';
+import { createGunner } from './gunner.js';
 import { bindTouch, steerX, steerY } from './touch.js';
 import { createSession } from './session.js';
 import { loadHighScore, saveHighScore } from './high-score.js';
@@ -14,23 +14,10 @@ const LANDSCAPE_HEIGHT = 215;
 /**
  * Everything a scrolling shooter needs around its rules: screen, sprites, HUD,
  * overlay, lives, effects, input and main loop. Each game supplies its hooks:
- * start, update, draw, paintBackdrop, move and, optionally, turn. With
- * `hasCharge`, a second finger or the X key forms a strong shot.
+ * start, update, draw, paintBackdrop, move and, optionally, turn. `heldPace`
+ * sets the calm fire of a resting finger.
  */
-export function createArcade({
-  name,
-  art,
-  cell,
-  ink,
-  font,
-  sound,
-  bestiary,
-  texts,
-  extraLife,
-  song,
-  hooks,
-  hasCharge = false,
-}) {
+export function createArcade({ name, art, cell, ink, font, sound, bestiary, texts, extraLife, song, hooks, heldPace }) {
   const canvas = byId('screen');
   const ctx = canvas.getContext('2d');
   const audio = createAudio(sound);
@@ -64,19 +51,14 @@ export function createArcade({
   let banner = null;
   let shakeFor = 0;
   let isReady = false;
-  const trigger = createTrigger();
+  const gunner = createGunner({ held: arcade.held, audio, getTouch: () => touch, heldPace });
 
   arcade.isAlive = () => arcade.respawnIn <= 0;
   arcade.isVulnerable = () => arcade.isAlive() && arcade.invulnerableFor <= 0;
   arcade.isFiring = () => Boolean(arcade.held.fire || touch.isActive);
-  /** For games where every press fires. See `createTrigger`. */
-  arcade.pullTrigger = (dt) =>
-    trigger.pull(dt, {
-      isDown: arcade.isFiring(),
-      isCharging: hasCharge && Boolean(arcade.held.charge || touch.isDouble),
-      presses: touch.takePresses(),
-    });
-  arcade.charge = () => trigger.charge;
+  /** Shots due now, and the charge so far. See `createGunner`. */
+  arcade.pullTrigger = (dt) => gunner.pull(dt);
+  arcade.charge = () => gunner.charge;
   arcade.direction = () => {
     const [x, y] = [steerX(arcade.held), steerY(arcade.held)];
     // Two keys at once are not faster than one.
@@ -112,7 +94,7 @@ export function createArcade({
     updateHud();
     releaseAll(arcade.held);
     touch.reset();
-    trigger.reset();
+    gunner.reset();
     session.setMode(mode, arcade.level);
     const content = overlayFor(mode);
     byId('overlay').hidden = mode === 'play';
@@ -380,7 +362,7 @@ export function createArcade({
     isPlaying: () => arcade.mode === 'play',
     getWidth: () => arcade.width,
     onMove: (dx, dy) => arcade.isAlive() && hooks.move(dx, dy),
-    onSecond: () => hasCharge,
+    onSecond: () => true,
   });
 
   function startGame(level = 1) {
@@ -425,7 +407,6 @@ export function createArcade({
       audio,
       hasVertical: true,
       fireKeys: [],
-      hasCharge,
       isPlaying: () => arcade.mode === 'play',
       onStart: () => (arcade.mode === 'pause' ? setMode('play') : startGame()),
       onRestart: () => startGame(arcade.mode === 'over' ? arcade.level : 1),

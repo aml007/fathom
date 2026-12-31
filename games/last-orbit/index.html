@@ -25,15 +25,16 @@
     <link rel="manifest" href="../../manifest.webmanifest" />
     <link rel="apple-touch-icon" href="../../assets/images/icon-192.png" />
     <link rel="icon" href="../../assets/images/icon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="../../assets/styles/play.css?v=16" />
-    <link rel="stylesheet" href="style.css?v=16" />
-    <script type="module" src="game.js?v=16"></script>
+    <link rel="stylesheet" href="../../assets/styles/play.css?v=17" />
+    <link rel="stylesheet" href="style.css?v=17" />
+    <script type="module" src="game.js?v=17"></script>
   </head>
   <body>
     <section class="side" aria-labelledby="how-title">
       <h2 id="how-title">Cómo se juega</h2>
       <ul>
         <li><kbd>←</kbd> <kbd>→</kbd> para moverte, <kbd>Espacio</kbd> para disparar.</li>
+        <li><kbd>X</kbd> forma un satélite que golpea al ir y al volver. Suéltala para lanzarlo.</li>
         <li><kbd>↓</kbd> levanta el escudo un momento; luego se recarga.</li>
         <li>El cristal se parte en trozos más pequeños.</li>
         <li>El lancero quema toda su columna tras un aviso.</li>
@@ -77,11 +78,13 @@
           <div id="bestiary"></div>
           <p id="overlay-text">
             <span class="hint-touch"
-              >Desliza el dedo por donde quieras: la nave copia tu gesto y dispara sola. Un toque levanta el
-              escudo.</span
+              >Desliza para volar: la nave dispara sola. Un toque levanta el escudo. Apoya otro dedo para formar un
+              satélite y levántalo para lanzarlo.</span
             ><span class="hint-keys"
-              >Muévete con las flechas y dispara con Espacio. Con la flecha hacia abajo levantas el escudo.</span
+              >Muévete con las flechas, dispara con Espacio y levanta el escudo con la flecha hacia abajo. Mantén X para
+              formar un satélite y suéltala para lanzarlo.</span
             >
+            El satélite golpea al subir y al volver.
           </p>
           <div class="overlay-actions">
             <button id="start-button">Despegar</button><button id="restart-button" hidden>Empezar de nuevo</button
@@ -91,7 +94,7 @@
       </section>
       <div id="touch">
         <div id="strip" aria-hidden="true">
-          <span>Desliza para moverte y disparar</span><i class="to-left"></i><i class="to-right"></i>
+          <span>Un dedo vuela y dispara. Dos forman el satélite</span><i class="to-left"></i><i class="to-right"></i>
         </div>
         <button id="shield-button">
           <svg viewBox="0 0 24 24"><path d="M12 2.500l8 3v6c0 5-3.500 8.500-8 10-4.500-1.500-8-5-8-10v-6z" /></svg

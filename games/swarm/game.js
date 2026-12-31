@@ -1,5 +1,6 @@
 import { TAU, clamp, pick, randomBetween } from '../../shared/math.js';
 import { createArcade } from '../../shared/arcade.js';
+import { drawForming } from '../../shared/gunner.js';
 import { createRoute, pointAlong } from '../../shared/routes.js';
 import { BOSSES } from './bosses.js';
 import { SONG } from './song.js';
@@ -80,7 +81,6 @@ let arcs = [];
 let offspring = [];
 let chimes = 0;
 let trail = [];
-let isRayFull = false;
 let diveIn = 2;
 let beamIn = 3;
 let nextSwarmIn = 0;
@@ -95,7 +95,6 @@ const arcade = createArcade({
   font: "'Unbounded', 'Arial Black', sans-serif",
   sound: { wave: 'triangle', volume: 0.08, noiseGain: 0.35, noiseCutoff: 2400 },
   extraLife: 5000,
-  hasCharge: true,
   song: SONG,
   bestiary: [
     { sprite: 'sliver', name: 'Astilla', points: 40 },
@@ -249,15 +248,6 @@ function castRay(charge) {
   arcade.shake(isFull ? 0.12 : 0);
   audio.tone(1400, 220, 0.3, 'sawtooth', 0.05);
   audio.noise(0.16, 2600);
-}
-
-/** A soft bell tells the ear that the ray cannot grow any more. */
-function announceRay() {
-  const wasFull = isRayFull;
-  isRayFull = arcade.charge() === 1;
-  if (isRayFull && !wasFull) {
-    audio.tone(1568, 1568, 0.25, 'sine', 0.05);
-  }
 }
 
 function fireSpark(x, y, spread = 0) {
@@ -483,7 +473,6 @@ function planAttacks(dt) {
 
 function updatePlayer(dt) {
   const due = arcade.pullTrigger(dt);
-  announceRay();
   if (!arcade.isAlive()) {
     return;
   }
@@ -718,12 +707,7 @@ function drawRayCharge() {
   const beat = reducedMotion ? 0 : time;
   const [x, y] = [player.x, player.y - 20];
   const reach = 3 + charge * 9 + (isFull ? Math.sin(beat * 20) * 1.2 : 0);
-  for (let i = 0; i < 6 && !isFull; i++) {
-    const angle = (i * TAU) / 6 + beat * 2;
-    const [near, far] = [6 + 16 * (1 - charge), 10 + 22 * (1 - charge)];
-    const end = (distance) => [x + Math.cos(angle) * distance, y + Math.sin(angle) * distance];
-    shape(ctx, null, line(end(near), end(far)), 1.5, '#ffd84a');
-  }
+  drawForming(ctx, x, y, charge, beat, '#ffd84a');
   shape(ctx, '#ffb02e77', crystal(x, y, reach * 1.55));
   shape(ctx, isFull ? '#fff' : '#ffd84a', crystal(x, y, reach));
 }

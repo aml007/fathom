@@ -16,15 +16,15 @@ export function bindActionButton(id, audio, action) {
   }
 }
 
-function bindKeyboard({ held, isPlaying, audio, fireKeys, actions, menu, hasVertical, hasCharge }) {
+function bindKeyboard({ held, isPlaying, audio, fireKeys, actions, menu, hasVertical }) {
   const bindings = {
     ArrowLeft: 'left',
     a: 'left',
     ArrowRight: 'right',
     d: 'right',
     ' ': 'fire',
+    x: 'charge',
     ...(hasVertical && { ArrowUp: 'up', w: 'up', ArrowDown: 'down', s: 'down' }),
-    ...(hasCharge && { x: 'charge' }),
     ...Object.fromEntries(fireKeys.map((key) => [key, 'fire'])),
   };
   const normalise = (key) => (key.length === 1 ? key.toLowerCase() : key);

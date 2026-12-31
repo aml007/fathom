@@ -31,6 +31,23 @@ body {
   cursor: default;
 }
 
+/* Teaches the strong shot during the first game */
+#coach {
+  position: absolute;
+  top: 64%;
+  left: 50%;
+  z-index: 1;
+  margin: 0;
+  padding: 7px 16px;
+  border-radius: 20px;
+  background: var(--foam);
+  color: var(--ink);
+  font-size: 15px;
+  white-space: nowrap;
+  pointer-events: none;
+  translate: -50% 0;
+}
+
 #cabinet #overlay {
   gap: 9px;
 }

@@ -80,7 +80,7 @@ const hammer = {
 const hive = {
   name: 'La Colmena',
   hint: 'Solo hay una puerta abierta',
-  health: 5,
+  health: 7,
   points: 1800,
   colour: '#5fd6a0',
   rest: 1.5,
@@ -137,7 +137,7 @@ const hive = {
 const eye = {
   name: 'El Ojo Menguante',
   hint: 'Espera a que se abra',
-  health: 5,
+  health: 7,
   points: 2200,
   colour: '#a98bf2',
   rest: 1.35,

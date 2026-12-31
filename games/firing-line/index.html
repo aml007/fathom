@@ -25,15 +25,16 @@
     <link rel="manifest" href="../../manifest.webmanifest" />
     <link rel="apple-touch-icon" href="../../assets/images/icon-192.png" />
     <link rel="icon" href="../../assets/images/icon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="../../assets/styles/play.css?v=16" />
-    <link rel="stylesheet" href="style.css?v=16" />
-    <script type="module" src="game.js?v=16"></script>
+    <link rel="stylesheet" href="../../assets/styles/play.css?v=17" />
+    <link rel="stylesheet" href="style.css?v=17" />
+    <script type="module" src="game.js?v=17"></script>
   </head>
   <body>
     <section class="side" aria-labelledby="how-title">
       <h2 id="how-title">Cómo se juega</h2>
       <ul>
         <li><kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> para moverte, <kbd>Espacio</kbd> para disparar.</li>
+        <li><kbd>X</kbd> forma una lanza que atraviesa todo lo que encuentra. Suéltala para lanzarla.</li>
         <li>Siempre queda un carril libre junto al acorazado.</li>
         <li>El arponero marca una línea antes de quemar la columna.</li>
         <li>El escudero solo es vulnerable cuando abre la placa.</li>
@@ -76,10 +77,13 @@
           <div id="bestiary"></div>
           <p id="overlay-text">
             <span class="hint-touch"
-              >Desliza el dedo por donde quieras: el caza copia tu gesto y dispara solo. Si lo levantas, deja de
-              disparar.</span
-            ><span class="hint-keys">Muévete con las flechas y dispara con Espacio.</span> Destruye las tres torretas de
-            un acorazado antes de que pase y mejorarás tu arma.
+              >Desliza para volar y toca rápido para disparar más. Apoya otro dedo para formar una lanza y levántalo
+              para lanzarla.</span
+            ><span class="hint-keys"
+              >Muévete con las flechas y dispara a golpes de Espacio. Mantén X para formar una lanza y suéltala para
+              lanzarla.</span
+            >
+            Destruye las tres torretas de un acorazado y mejorarás tu arma.
           </p>
           <div class="overlay-actions">
             <button id="start-button">Atacar</button><button id="restart-button" hidden>Empezar de nuevo</button
@@ -89,8 +93,8 @@
       </section>
       <div id="touch">
         <div id="strip" aria-hidden="true">
-          <span>Desliza para volar y disparar</span><i class="to-left"></i><i class="to-right"></i><i class="to-top"></i
-          ><i class="to-bottom"></i>
+          <span>Un dedo vuela y dispara. Dos forman la lanza</span><i class="to-left"></i><i class="to-right"></i
+          ><i class="to-top"></i><i class="to-bottom"></i>
         </div>
       </div>
     </main>

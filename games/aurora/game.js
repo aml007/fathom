@@ -1,5 +1,6 @@
 import { TAU, clamp, randomBetween } from '../../shared/math.js';
 import { createArcade } from '../../shared/arcade.js';
+import { drawForming } from '../../shared/gunner.js';
 import { BOSSES } from './bosses.js';
 import { SONG } from './song.js';
 import { ART, CELL, INK, box, dot, shape } from './sprites.js';
@@ -7,6 +8,7 @@ import { ART, CELL, INK, box, dot, shape } from './sprites.js';
 const GRAZE_DISTANCE = 24;
 const FLARE_CHARGE = 8;
 const SCROLL = 44;
+const MAX_SHOTS = 32;
 
 const ENEMY_TYPES = {
   shard: { points: 30, colour: '#8fd3f2', health: 1, radius: 9 },
@@ -20,8 +22,8 @@ let player = { x: 40, y: 160 };
 let weapon = 1;
 let charge = 0;
 let flare = 0;
-let cooldown = 0;
 let shots = [];
+let waves = [];
 let bullets = [];
 let enemies = [];
 let trusses = [];
@@ -40,6 +42,7 @@ const arcade = createArcade({
   ink: INK,
   font: "'Michroma', 'Arial Black', sans-serif",
   sound: { wave: 'sine', volume: 0.09, noiseGain: 0.4, noiseCutoff: 1200 },
+  heldPace: 0.27,
   extraLife: 5000,
   song: SONG,
   bestiary: [
@@ -153,8 +156,9 @@ function spawn({ kind, y, gap, link }) {
 function start() {
   player = { x: arcade.width * 0.2, y: arcade.height / 2 };
   weapon = 1;
-  charge = flare = cooldown = nextSectorIn = 0;
+  charge = flare = nextSectorIn = 0;
   shots = [];
+  waves = [];
   bullets = [];
   enemies = [];
   trusses = [];
@@ -179,7 +183,7 @@ function move(dx, dy) {
 }
 
 function resize(scaleX, scaleY) {
-  for (const item of [player, ...enemies, ...shots, ...bullets, ...lenses, ...trusses]) {
+  for (const item of [player, ...enemies, ...shots, ...waves, ...bullets, ...lenses, ...trusses]) {
     item.x *= scaleX;
     item.y *= scaleY;
   }
@@ -193,10 +197,9 @@ function resize(scaleX, scaleY) {
 /* ---------- Combat ---------- */
 
 function shoot() {
-  if (cooldown > 0) {
+  if (shots.length >= MAX_SHOTS) {
     return;
   }
-  cooldown = 0.18;
   const angles = [
     [0, 0],
     [-0.13, 0, 0.13],
@@ -207,6 +210,40 @@ function shoot() {
     shots.push({ x: player.x + 16, y, angle });
   });
   audio.tone(1200, 620, 0.07, 'sine', 0.045);
+}
+
+/** The strong shot: a crest of light that opens as it goes and puts out every bullet it meets. */
+function sendWave(strength) {
+  waves.push({ x: player.x + 18, y: player.y, half: 8, strength, struck: new Set(), hasStruckBoss: false });
+  arcade.burst(player.x + 16, player.y, '#7fe3bd', 8, 70);
+  audio.tone(220, 1300, 0.45, 'sine', 0.08);
+  audio.noise(0.25, 900);
+}
+
+function updateWaves(dt) {
+  for (const wave of waves) {
+    wave.x += 210 * dt;
+    wave.half += (16 + wave.strength * 34 - wave.half) * Math.min(1, dt * 5);
+    const isInside = ({ x, y }, margin) =>
+      Math.abs(x - wave.x) < 9 + margin && Math.abs(y - wave.y) < wave.half + margin;
+    bullets = bullets.filter((bullet) => {
+      if (!isInside(bullet, 3)) {
+        return true;
+      }
+      arcade.addScore(5);
+      arcade.burst(bullet.x, bullet.y, '#7fe3bd', 3, 40);
+      return false;
+    });
+    for (const enemy of enemies) {
+      if (!enemy.isGone && !wave.struck.has(enemy) && isInside(enemy, ENEMY_TYPES[enemy.kind].radius)) {
+        wave.struck.add(enemy);
+        damage(enemy, Math.ceil(wave.strength * 4));
+      }
+    }
+    // Light goes round the armour, but only once per wave.
+    wave.hasStruckBoss ||= fight.blast(wave.x, wave.y, wave.half * 0.7, Math.ceil(wave.strength * (4 + weapon * 2)));
+  }
+  waves = waves.filter(({ x }) => x < arcade.width + 20);
 }
 
 function fireAt(x, y, angle, speed = 78) {
@@ -260,13 +297,17 @@ function hit() {
 /* ---------- Simulation ---------- */
 
 function updatePlayer(dt) {
+  const due = arcade.pullTrigger(dt);
   if (!arcade.isAlive()) {
     return;
   }
   const [x, y] = arcade.direction();
   move(x * 125 * dt, y * 125 * dt);
-  if (arcade.isFiring()) {
+  for (let i = 0; i < due.shots; i++) {
     shoot();
+  }
+  if (due.released) {
+    sendWave(due.released);
   }
 }
 
@@ -403,7 +444,6 @@ function updateLenses(dt) {
 }
 
 function update(dt) {
-  cooldown -= dt;
   flare -= dt;
   scrolled += dt * SCROLL;
   updatePlayer(dt);
@@ -424,6 +464,7 @@ function update(dt) {
   fight.update(dt);
   arcade.setTense(Boolean(fight.boss));
   updateShots(dt);
+  updateWaves(dt);
   updateBullets(dt);
   updateLenses(dt);
 }
@@ -543,6 +584,29 @@ function drawSparks() {
   }
 }
 
+/** A crest with its hollow side behind. */
+function drawCrest(x, y, half, depth) {
+  const { ctx } = arcade;
+  const crest = (scale) => (pen) => {
+    pen.moveTo(x - depth, y - half * scale);
+    pen.quadraticCurveTo(x + depth * 1.6, y, x - depth, y + half * scale);
+    pen.quadraticCurveTo(x + depth * 0.3, y, x - depth, y - half * scale);
+  };
+  shape(ctx, null, crest(1), 7, '#7fe3bd55');
+  shape(ctx, '#7fe3bd', crest(1), 0.01, '#7fe3bd');
+  shape(ctx, '#fff', crest(0.72), 0.01, '#fff');
+}
+
+function drawWaveForming() {
+  const strength = arcade.charge();
+  if (strength > 0) {
+    const beat = arcade.reducedMotion ? 0 : arcade.time;
+    const pulse = strength === 1 ? Math.sin(beat * 20) * 1.2 : 0;
+    drawForming(arcade.ctx, player.x + 24, player.y, strength, beat, '#7fe3bd');
+    drawCrest(player.x + 24, player.y, 4 + strength * 14 + pulse, 3 + strength * 5);
+  }
+}
+
 function draw() {
   const { ctx, time } = arcade;
   drawBackdrop();
@@ -558,7 +622,11 @@ function draw() {
     arcade.sprite(kind, x, y, { frame: time * 4, angle, flash: flash > 0 });
   }
   shots.forEach(({ x, y, angle }) => arcade.sprite('beam', x, y, { angle }));
+  waves.forEach(({ x, y, half }) => drawCrest(x, y, half, 7 + half * 0.16));
   drawPlayer();
+  if (arcade.isPlayerVisible()) {
+    drawWaveForming();
+  }
   bullets.forEach(({ x, y }) => arcade.sprite('bullet', x, y));
   drawCharge();
   if (flare > 0) {
