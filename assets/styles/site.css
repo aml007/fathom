@@ -616,7 +616,8 @@ a {
   flex-wrap: wrap;
   gap: 0 28px;
 }
-.ways-out a {
+.site-footer .ways-out a {
+  margin-top: 0;
   color: #fff;
 }
 .site-footer .bed {
