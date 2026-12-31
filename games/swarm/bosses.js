@@ -22,7 +22,7 @@ function star(ctx, x, y, { points, inner, outer, turn, dark, light }) {
 const mother = {
   name: 'La Geoda Madre',
   hint: 'Dispara cuando se abra',
-  health: 24,
+  health: 32,
   points: 3000,
   colour: '#b794ff',
   rest: 1.4,
@@ -68,7 +68,7 @@ const mother = {
 const twins = {
   name: 'Las Gemelas',
   hint: 'Sigue la luz: pasa de una a otra',
-  health: 34,
+  health: 48,
   points: 3500,
   colour: '#8fe9ff',
   rest: 1.25,
@@ -121,7 +121,7 @@ const twins = {
 const chorus = {
   name: 'El Cantor',
   hint: 'Cada anillo tiene un hueco',
-  health: 26,
+  health: 42,
   points: 4000,
   colour: '#c4ffb8',
   rest: 1.7,

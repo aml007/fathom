@@ -33,8 +33,10 @@ const RING_RADIUS = 21;
 const MAX_CHIMES = 3;
 const MAX_JUMP = 66;
 const MAX_SHOTS = 8;
-/** Below this charge a shot is just a shot. */
-const MIN_CHARGE = 0.2;
+/** The ray gathers light again on its own. */
+const RAY_RELOAD = 3;
+const RAY_POWER = 5;
+const RAY_JUMPS = 2;
 const BOSS_EVERY = 3;
 
 // Entry routes in screen fractions, mirrored for the clusters on the right.
@@ -80,7 +82,7 @@ let arcs = [];
 let offspring = [];
 let chimes = 0;
 let trail = [];
-let isLoaded = false;
+let rayIn = 0;
 let diveIn = 2;
 let beamIn = 3;
 let nextSwarmIn = 0;
@@ -111,7 +113,7 @@ const arcade = createArcade({
     accent: '#ffd84a',
     fanfare: [523, 659, 784, 1047],
   },
-  hooks: { start, respawn, update, draw, paintBackdrop, move, resize },
+  hooks: { start, respawn, update, draw, paintBackdrop, move, resize, special: castRay },
 });
 
 const { audio } = arcade;
@@ -203,10 +205,9 @@ function arrive({ kind, cluster, index, route, isMirrored }) {
 }
 
 function start() {
-  chimes = nextSwarmIn = 0;
+  chimes = nextSwarmIn = rayIn = 0;
   arcs = [];
   trail = [];
-  isLoaded = false;
   respawn();
   startSwarm();
 }
@@ -233,39 +234,34 @@ function resize(scaleX, scaleY) {
 
 /* ---------- Combat ---------- */
 
-/** Every press fires. A rest before it turns the shot into a ray that jumps between crystals. */
-function shoot(charge) {
-  if (shots.length >= MAX_SHOTS) {
-    return;
-  }
-  const { x, y } = player;
-  if (charge < MIN_CHARGE) {
-    shots.push({ x, y: y - 16, power: 1, jumps: 0, speed: 150, charge: 0 });
+function shoot() {
+  if (shots.length < MAX_SHOTS) {
+    shots.push({ x: player.x, y: player.y - 16, speed: 150 });
     audio.tone(1050, 520, 0.08, 'triangle', 0.05);
-    return;
   }
-  const isFull = charge === 1;
-  shots.push({
-    x,
-    y: y - 18,
-    power: 1 + Math.round(charge * 5),
-    jumps: isFull ? 2 : 1,
-    speed: 230,
-    charge,
-    isPiercing: isFull,
-  });
-  arcade.burst(x, y - 16, '#ffd84a', isFull ? 12 : 6, 70);
-  arcade.shake(isFull ? 0.12 : 0);
-  audio.tone(1400, 220, 0.3, 'sawtooth', 0.05);
-  audio.noise(0.16, 2600);
 }
 
-/** A soft bell tells the ear that the ray is ready. */
-function announceCharge() {
-  const wasLoaded = isLoaded;
-  isLoaded = arcade.charge() === 1;
-  if (isLoaded && !wasLoaded) {
-    audio.tone(1568, 1568, 0.25, 'sine', 0.06);
+/** The strong shot: it jumps between crystals and goes through the armour of a boss. */
+function castRay() {
+  if (rayIn > 0 || nextSwarmIn > 0 || !arcade.isAlive()) {
+    return false;
+  }
+  rayIn = RAY_RELOAD;
+  const { x, y } = player;
+  shots.push({ x, y: y - 18, speed: 230, isRay: true, isPiercing: true });
+  arcade.burst(x, y - 16, '#ffd84a', 12, 70);
+  arcade.shake(0.12);
+  audio.tone(1400, 220, 0.3, 'sawtooth', 0.05);
+  audio.noise(0.16, 2600);
+  return true;
+}
+
+/** A soft bell tells the ear that the ray is back. */
+function reloadRay(dt) {
+  const wasEmpty = rayIn > 0;
+  rayIn = Math.max(0, rayIn - dt);
+  if (wasEmpty && rayIn === 0) {
+    audio.tone(1568, 1568, 0.25, 'sine', 0.05);
   }
 }
 
@@ -335,12 +331,12 @@ function damage(enemy, power = 1) {
 }
 
 /** The ray jumps from one crystal to its closest neighbours. A resonance carries it across the ring. */
-function strike(origin, { power, jumps }) {
+function strike(origin) {
   const isResonant = chimes > 0;
   chimes -= Number(isResonant);
   const struck = new Set([origin]);
   let from = origin;
-  for (let jump = 0; jump < (isResonant ? 7 : jumps); jump++) {
+  for (let jump = 0; jump < (isResonant ? 7 : RAY_JUMPS); jump++) {
     const distanceTo = (enemy) => Math.hypot(enemy.x - from.x, enemy.y - from.y);
     const [next] = enemies
       .filter((enemy) => !enemy.isGone && !struck.has(enemy) && distanceTo(enemy) < MAX_JUMP)
@@ -352,7 +348,7 @@ function strike(origin, { power, jumps }) {
     struck.add(next);
     from = next;
   }
-  struck.forEach((enemy) => damage(enemy, isResonant ? enemy.health : power));
+  struck.forEach((enemy) => damage(enemy, isResonant ? enemy.health : RAY_POWER));
   if (isResonant) {
     audio.tone(1047, 2093, 0.5, 'sine', 0.08);
   }
@@ -489,23 +485,26 @@ function planAttacks(dt) {
 /* ---------- Simulation ---------- */
 
 function updatePlayer(dt) {
-  const charges = arcade.pullTrigger();
-  announceCharge();
+  const due = arcade.pullTrigger(dt);
+  reloadRay(dt);
   if (!arcade.isAlive()) {
     return;
   }
   const [x, y] = arcade.direction();
   move(x * 140 * dt, y * 110 * dt);
   if (nextSwarmIn <= 0) {
-    charges.forEach(shoot);
+    for (let i = 0; i < due; i++) {
+      shoot();
+    }
   }
 }
 
 function updateShots(dt) {
   trail = trail.filter((mark) => (mark.life -= dt) > 0);
   shots = shots.filter((shot) => {
-    if (shot.charge) {
-      trail.push({ x: shot.x, y: shot.y, size: shot.charge, life: 0.22 });
+    const reach = shot.isRay ? 6 : 1;
+    if (shot.isRay) {
+      trail.push({ x: shot.x, y: shot.y, life: 0.22 });
     }
     // Two steps per frame, so that fast shots never skip a target.
     for (let step = 0; step < 2; step++) {
@@ -514,11 +513,10 @@ function updateShots(dt) {
         return false;
       }
       const target = enemies.find(
-        ({ kind, isGone, x, y }) =>
-          !isGone && Math.hypot(x - shot.x, y - shot.y) < ENEMY_TYPES[kind].radius + 1 + shot.charge * 5,
+        ({ kind, isGone, x, y }) => !isGone && Math.hypot(x - shot.x, y - shot.y) < ENEMY_TYPES[kind].radius + reach,
       );
-      if (target && shot.charge) {
-        strike(target, shot);
+      if (target && shot.isRay) {
+        strike(target);
         return false;
       }
       if (target) {
@@ -529,8 +527,8 @@ function updateShots(dt) {
         }
         return false;
       }
-      const isResonant = chimes > 0 && shot.charge > 0 && Boolean(fight.boss);
-      if (fight.hit(shot, shot.power + (isResonant ? 2 : 0))) {
+      const isResonant = chimes > 0 && shot.isRay && Boolean(fight.boss);
+      if (fight.hit(shot, (shot.isRay ? RAY_POWER : 1) + (isResonant ? 2 : 0))) {
         chimes -= Number(isResonant);
         return false;
       }
@@ -690,47 +688,36 @@ function drawBeams() {
   }
 }
 
+const crystal = (x, y, reach) => poly(x, y - reach, x - reach * 0.45, y, x, y + reach * 0.7, x + reach * 0.45, y);
+
 function drawShots() {
   const { ctx } = arcade;
-  for (const { x, y, size, life } of trail) {
+  for (const { x, y, life } of trail) {
     ctx.globalAlpha = life * 3;
-    shape(ctx, null, line([x, y - 6], [x, y + 8]), 3 + size * 6 * (life / 0.22), '#ffb02e');
+    shape(ctx, null, line([x, y - 6], [x, y + 8]), 3 + 27 * life, '#ffb02e');
   }
   ctx.globalAlpha = 1;
-  for (const { x, y, charge } of shots) {
-    if (charge) {
-      const reach = 8 + charge * 8;
-      shape(ctx, '#ffd84a', poly(x, y - reach, x - reach * 0.45, y, x, y + reach * 0.7, x + reach * 0.45, y));
-      shape(ctx, '#fff', poly(x, y - reach * 0.7, x - reach * 0.2, y, x, y + reach * 0.4, x + reach * 0.2, y));
+  for (const { x, y, isRay } of shots) {
+    if (isRay) {
+      shape(ctx, '#ffd84a', crystal(x, y, 16));
+      shape(ctx, '#fff', crystal(x, y, 9));
     } else {
       arcade.sprite('shot', x, y);
     }
   }
 }
 
-/** A crystal of light grows at the nose while the finger is away. */
-function drawCharge() {
-  const { ctx, reducedMotion } = arcade;
-  const charge = arcade.charge();
-  if (charge <= 0) {
-    return;
+/** The nose carries the ray: a crystal that grows back and shines once it is ready. */
+function drawRayCharge() {
+  const { ctx, time, reducedMotion } = arcade;
+  const isReady = rayIn === 0;
+  const pulse = isReady && !reducedMotion ? Math.sin(time * 9) * 0.8 : 0;
+  const reach = 2 + 8 * (1 - rayIn / RAY_RELOAD) + pulse;
+  const [x, y] = [player.x, player.y - 19];
+  if (isReady) {
+    shape(ctx, '#ffb02e77', crystal(x, y, reach * 1.55));
   }
-  const beat = reducedMotion ? 0 : performance.now() / 1000;
-  const [x, y] = [player.x, player.y - 20];
-  const reach = 3 + charge * 9 + (charge === 1 ? Math.sin(beat * 22) * 1.2 : 0);
-  // Splinters of light close in until the ray is ready.
-  for (let i = 0; i < 6 && charge < 1; i++) {
-    const angle = (i * TAU) / 6 + beat;
-    const distance = 8 + 20 * (1 - charge);
-    const [splinterX, splinterY] = [x + Math.cos(angle) * distance, y + Math.sin(angle) * distance];
-    shape(ctx, null, line([splinterX, splinterY], [(splinterX * 3 + x) / 4, (splinterY * 3 + y) / 4]), 1.4, '#ffd84a');
-  }
-  shape(ctx, '#ffb02e88', poly(x, y - reach * 1.4, x - reach * 0.75, y, x, y + reach * 1.1, x + reach * 0.75, y));
-  shape(
-    ctx,
-    charge === 1 ? '#fff' : '#ffd84a',
-    poly(x, y - reach, x - reach * 0.45, y, x, y + reach * 0.7, x + reach * 0.45, y),
-  );
+  shape(ctx, isReady ? '#fff' : '#d99a1c', crystal(x, y, reach));
 }
 
 function draw() {
@@ -756,7 +743,7 @@ function draw() {
   drawShots();
   if (arcade.isPlayerVisible()) {
     arcade.sprite('lantern', player.x, player.y, { frame: time * 14 });
-    drawCharge();
+    drawRayCharge();
   }
   sparks.forEach(({ x, y }) => arcade.sprite('spark', x, y));
   for (let i = 0; i < MAX_CHIMES; i++) {

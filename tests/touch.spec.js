@@ -139,27 +139,6 @@ test('slow fingers are precise and quick ones cross the field', async ({ page })
   expect(back).toBeCloseTo(-quick);
 });
 
-test('time waits for the thumb, but not forever', async ({ page }) => {
-  await createPad(page);
-  const run = await page.evaluate(() => {
-    const { touch, send } = window.pad;
-    const second = () => Array.from({ length: 60 }, () => touch.warp(1 / 60)).reduce((sum, dt) => sum + dt, 0);
-    const untouched = second();
-    send('pointerdown', 300, 200);
-    const playing = second();
-    send('pointerup', 300, 200);
-    const waiting = second();
-    second();
-    const spent = second();
-    return { untouched, playing, waiting, spent, isActive: touch.isActive };
-  });
-  expect(run.untouched).toBeCloseTo(1);
-  expect(run.playing).toBeCloseTo(1);
-  expect(run.waiting).toBeLessThan(0.5);
-  expect(run.spent).toBeCloseTo(1, 1);
-  expect(run.isActive).toBe(false);
-});
-
 test('one thumb takes over from the other', async ({ page }) => {
   await createPad(page);
   const x = await page.evaluate(() => {
@@ -173,40 +152,66 @@ test('one thumb takes over from the other', async ({ page }) => {
   expect(x).toBeCloseTo(11.5);
 });
 
-test('every press fires, and a rest before it charges the shot', async ({ page }) => {
+test('a second finger leaves the course alone', async ({ page }) => {
+  await createPad(page);
+  const x = await page.evaluate(() => {
+    const { pad } = window;
+    pad.send('pointerdown', 300, 200, 0, 1);
+    pad.send('pointerdown', 360, 200, 0, 2);
+    pad.send('pointermove', 310, 200, 200, 1);
+    pad.send('pointermove', 370, 200, 200, 2);
+    return pad.x;
+  });
+  expect(x).toBeCloseTo(11.5);
+});
+
+test('every press fires, holding keeps a calm fire and lifting stops it', async ({ page }) => {
   await page.goto('/games/swarm/index.html');
   const seen = await page.evaluate(async () => {
     const { createTrigger } = await import('/shared/trigger.js');
     const trigger = createTrigger();
     const run = (seconds, isDown, presses = 0) => {
-      const shots = [];
+      let shots = 0;
       for (let i = 0; i < Math.round(seconds * 60); i++) {
-        shots.push(...trigger.pull(1 / 60, isDown, i ? 0 : presses));
+        shots += trigger.pull(1 / 60, isDown, i ? 0 : presses);
       }
       return shots;
     };
-    run(2, false);
-    const first = run(0.05, true);
-    const burst = [];
+    let burst = 0;
     for (let i = 0; i < 5; i++) {
-      run(0.1, false);
-      burst.push(...run(0.05, true));
+      burst += run(0.05, true) + run(0.1, false);
     }
-    run(0.6, false);
-    const half = run(0.05, true);
-    const lifted = run(2, false);
-    const full = run(0.05, true);
-    run(0.1, false);
-    const unseen = run(0.05, false, 2);
-    const held = run(2, true).length;
-    return { first, burst, half, lifted, full, unseen, held };
+    return { burst, unseen: run(0.05, false, 2), lifted: run(2, false), held: run(2, true) };
   });
-  expect(seen.first).toEqual([0]);
-  expect(seen.burst).toEqual([0, 0, 0, 0, 0]);
-  expect(seen.half[0]).toBeGreaterThan(0.4);
-  expect(seen.half[0]).toBeLessThan(0.7);
-  expect(seen.lifted).toEqual([]);
-  expect(seen.full).toEqual([1]);
-  expect(seen.unseen).toEqual([0, 0]);
+  expect(seen.burst).toBe(5);
+  expect(seen.unseen).toBe(2);
+  expect(seen.lifted).toBe(0);
+  expect(seen.held).toBeGreaterThan(3);
   expect(seen.held).toBeLessThan(7);
+});
+
+test('two fingers cast the ray, and it needs time to come back', async ({ page }) => {
+  await page.clock.install();
+  await page.route('**/swarm/game.js*', async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, body: `${await response.text()}\nwindow.getRayIn = () => rayIn;` });
+  });
+  await page.goto('/games/swarm/index.html');
+  await page.clock.runFor(300);
+  await page.locator('#start-button').tap();
+  await page.clock.runFor(500);
+  const client = await page.context().newCDPSession(page);
+  const touch = (type, ...xs) =>
+    client.send('Input.dispatchTouchEvent', { type, touchPoints: xs.map((x, id) => ({ x, y: 680, id })) });
+  const rayIn = () => page.evaluate(() => window.getRayIn());
+
+  await touch('touchStart', 180);
+  await page.clock.runFor(100);
+  expect(await rayIn()).toBe(0);
+  await touch('touchStart', 180, 240);
+  await page.clock.runFor(50);
+  expect(await rayIn()).toBeGreaterThan(2);
+  await touch('touchEnd');
+  await page.clock.runFor(3200);
+  expect(await rayIn()).toBe(0);
 });

@@ -839,7 +839,7 @@ function frame(t) {
   lastFrame = t;
   requestAnimationFrame(frame);
   if (mode !== 'pause' && !session.isHolding(dt)) {
-    update(touch.warp(dt));
+    update(dt);
   }
   draw();
   ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);

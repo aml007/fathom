@@ -1016,7 +1016,7 @@ function frame(t) {
   const dt = Math.min(0.033, (t - lastFrame) / 1000 || 0);
   lastFrame = t;
   if (mode !== 'pause' && !session.isHolding(dt)) {
-    update(touch.warp(dt));
+    update(dt);
   }
   draw();
   ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
@@ -1072,8 +1072,6 @@ function resize() {
 const session = createSession({ audio, song: SONG, font: DISPLAY_FONT });
 
 const touch = bindTouch({
-  // Lifting the finger casts the line.
-  canWait: () => !docking,
   audio,
   isPlaying: () => mode === 'play',
   getWidth: () => width,

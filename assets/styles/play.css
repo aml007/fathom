@@ -31,14 +31,6 @@ body {
   cursor: default;
 }
 
-/* Time waits for the thumb: colours fade while it does */
-#screen {
-  transition: filter 0.16s;
-}
-.is-waiting #screen {
-  filter: saturate(0.6) brightness(0.92);
-}
-
 #cabinet #overlay {
   gap: 9px;
 }
@@ -66,6 +58,7 @@ body {
   #cabinet {
     width: auto;
     max-width: 620px;
+    touch-action: none;
     grid-template: 'hud' auto 'stage' minmax(0, 1fr) 'touch' clamp(96px, 21dvh, 190px) / minmax(0, 1fr);
   }
   #touch {
