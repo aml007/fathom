@@ -611,6 +611,14 @@ a {
   margin-top: 22px;
   padding: 12px 0;
 }
+.site-footer .ways-out {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 28px;
+}
+.ways-out a {
+  color: #fff;
+}
 .site-footer .bed {
   position: absolute;
   left: 0;
