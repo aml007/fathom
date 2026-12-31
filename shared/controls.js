@@ -16,7 +16,7 @@ export function bindActionButton(id, audio, action) {
   }
 }
 
-function bindKeyboard({ held, isPlaying, audio, fireKeys, actions, menu, hasVertical }) {
+function bindKeyboard({ held, isPlaying, audio, fireKeys, actions, menu, hasVertical, hasCharge }) {
   const bindings = {
     ArrowLeft: 'left',
     a: 'left',
@@ -24,6 +24,7 @@ function bindKeyboard({ held, isPlaying, audio, fireKeys, actions, menu, hasVert
     d: 'right',
     ' ': 'fire',
     ...(hasVertical && { ArrowUp: 'up', w: 'up', ArrowDown: 'down', s: 'down' }),
+    ...(hasCharge && { x: 'charge' }),
     ...Object.fromEntries(fireKeys.map((key) => [key, 'fire'])),
   };
   const normalise = (key) => (key.length === 1 ? key.toLowerCase() : key);

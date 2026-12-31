@@ -122,6 +122,10 @@ export function bindTouch({ audio, isPlaying, getWidth, onMove, onTap, onSecond 
     get isActive() {
       return fingers.size > 0;
     },
+    /** Whether a second finger is down too. */
+    get isDouble() {
+      return fingers.size > 1;
+    },
     /** Presses since the last call, even those that began and ended between two frames. */
     takePresses() {
       const count = presses;

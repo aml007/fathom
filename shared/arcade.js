@@ -14,10 +14,23 @@ const LANDSCAPE_HEIGHT = 215;
 /**
  * Everything a scrolling shooter needs around its rules: screen, sprites, HUD,
  * overlay, lives, effects, input and main loop. Each game supplies its hooks:
- * start, update, draw, paintBackdrop, move and, optionally, special: a second
- * finger or the X key, which returns true when it did something.
+ * start, update, draw, paintBackdrop, move and, optionally, turn. With
+ * `hasCharge`, a second finger or the X key forms a strong shot.
  */
-export function createArcade({ name, art, cell, ink, font, sound, bestiary, texts, extraLife, song, hooks }) {
+export function createArcade({
+  name,
+  art,
+  cell,
+  ink,
+  font,
+  sound,
+  bestiary,
+  texts,
+  extraLife,
+  song,
+  hooks,
+  hasCharge = false,
+}) {
   const canvas = byId('screen');
   const ctx = canvas.getContext('2d');
   const audio = createAudio(sound);
@@ -56,8 +69,14 @@ export function createArcade({ name, art, cell, ink, font, sound, bestiary, text
   arcade.isAlive = () => arcade.respawnIn <= 0;
   arcade.isVulnerable = () => arcade.isAlive() && arcade.invulnerableFor <= 0;
   arcade.isFiring = () => Boolean(arcade.held.fire || touch.isActive);
-  /** For games where every press fires: how many shots are due now. */
-  arcade.pullTrigger = (dt) => trigger.pull(dt, arcade.isFiring(), touch.takePresses());
+  /** For games where every press fires. See `createTrigger`. */
+  arcade.pullTrigger = (dt) =>
+    trigger.pull(dt, {
+      isDown: arcade.isFiring(),
+      isCharging: hasCharge && Boolean(arcade.held.charge || touch.isDouble),
+      presses: touch.takePresses(),
+    });
+  arcade.charge = () => trigger.charge;
   arcade.direction = () => {
     const [x, y] = [steerX(arcade.held), steerY(arcade.held)];
     // Two keys at once are not faster than one.
@@ -361,7 +380,7 @@ export function createArcade({ name, art, cell, ink, font, sound, bestiary, text
     isPlaying: () => arcade.mode === 'play',
     getWidth: () => arcade.width,
     onMove: (dx, dy) => arcade.isAlive() && hooks.move(dx, dy),
-    onSecond: () => hooks.special?.(),
+    onSecond: () => hasCharge,
   });
 
   function startGame(level = 1) {
@@ -406,7 +425,7 @@ export function createArcade({ name, art, cell, ink, font, sound, bestiary, text
       audio,
       hasVertical: true,
       fireKeys: [],
-      actions: hooks.special ? { x: hooks.special } : {},
+      hasCharge,
       isPlaying: () => arcade.mode === 'play',
       onStart: () => (arcade.mode === 'pause' ? setMode('play') : startGame()),
       onRestart: () => startGame(arcade.mode === 'over' ? arcade.level : 1),

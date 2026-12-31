@@ -25,17 +25,17 @@
     <link rel="manifest" href="../../manifest.webmanifest" />
     <link rel="apple-touch-icon" href="../../assets/images/icon-192.png" />
     <link rel="icon" href="../../assets/images/icon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="../../assets/styles/play.css?v=15" />
-    <link rel="stylesheet" href="style.css?v=15" />
-    <script type="module" src="game.js?v=15"></script>
+    <link rel="stylesheet" href="../../assets/styles/play.css?v=16" />
+    <link rel="stylesheet" href="style.css?v=16" />
+    <script type="module" src="game.js?v=16"></script>
   </head>
   <body>
     <section class="side" aria-labelledby="how-title">
       <h2 id="how-title">Cómo se juega</h2>
       <ul>
         <li>
-          <kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> para moverte, <kbd>Espacio</kbd> para disparar.
-          <kbd>X</kbd> lanza el rayo, que se recarga solo.
+          <kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> para moverte, <kbd>Espacio</kbd> para disparar. Mantén
+          <kbd>X</kbd> para formar un rayo y suéltala para lanzarlo.
         </li>
         <li>Rompe un grupo de cinco antes de que cierre su anillo: ganas una resonancia.</li>
         <li>La semilla suelta dos astillas al romperse.</li>
@@ -80,10 +80,13 @@
           <div id="bestiary"></div>
           <p id="overlay-text">
             <span class="hint-touch"
-              >Desliza para volar y toca para disparar: cuanto más rápido, más disparos. Apoya dos dedos para lanzar el
-              rayo.</span
-            ><span class="hint-keys">Muévete con las flechas y dispara a golpes de Espacio. Con X lanzas el rayo.</span>
-            Rompe un grupo antes de que cierre su anillo y tu próximo rayo recorrerá el siguiente entero.
+              >Desliza para volar y toca rápido para disparar más. Apoya un segundo dedo para formar un rayo y levántalo
+              para lanzarlo.</span
+            ><span class="hint-keys"
+              >Muévete con las flechas y dispara a golpes de Espacio. Mantén X para formar un rayo y suéltala para
+              lanzarlo.</span
+            >
+            Rompe un grupo antes de que cierre su anillo y ese rayo recorrerá el siguiente.
           </p>
           <div class="overlay-actions">
             <button id="start-button">Entrar</button><button id="restart-button" hidden>Empezar de nuevo</button
@@ -93,7 +96,7 @@
       </section>
       <div id="touch">
         <div id="strip" aria-hidden="true">
-          <span>Un dedo vuela y dispara. Dos lanzan el rayo</span><i class="to-left"></i><i class="to-right"></i
+          <span>Un dedo vuela y dispara. Dos forman el rayo</span><i class="to-left"></i><i class="to-right"></i
           ><i class="to-top"></i><i class="to-bottom"></i>
         </div>
       </div>

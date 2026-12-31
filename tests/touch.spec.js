@@ -173,7 +173,7 @@ test('every press fires, holding keeps a calm fire and lifting stops it', async 
     const run = (seconds, isDown, presses = 0) => {
       let shots = 0;
       for (let i = 0; i < Math.round(seconds * 60); i++) {
-        shots += trigger.pull(1 / 60, isDown, i ? 0 : presses);
+        shots += trigger.pull(1 / 60, { isDown, presses: i ? 0 : presses }).shots;
       }
       return shots;
     };
@@ -190,11 +190,13 @@ test('every press fires, holding keeps a calm fire and lifting stops it', async 
   expect(seen.held).toBeLessThan(7);
 });
 
-test('two fingers cast the ray, and it needs time to come back', async ({ page }) => {
+test('two fingers form the ray and lifting one lets it go', async ({ page }) => {
   await page.clock.install();
   await page.route('**/swarm/game.js*', async (route) => {
     const response = await route.fetch();
-    await route.fulfill({ response, body: `${await response.text()}\nwindow.getRayIn = () => rayIn;` });
+    const probe =
+      '\nwindow.look = () => ({ charge: arcade.charge(), rays: shots.filter((s) => s.isRay).length, shots: shots.length });';
+    await route.fulfill({ response, body: (await response.text()) + probe });
   });
   await page.goto('/games/swarm/index.html');
   await page.clock.runFor(300);
@@ -203,15 +205,49 @@ test('two fingers cast the ray, and it needs time to come back', async ({ page }
   const client = await page.context().newCDPSession(page);
   const touch = (type, ...xs) =>
     client.send('Input.dispatchTouchEvent', { type, touchPoints: xs.map((x, id) => ({ x, y: 680, id })) });
-  const rayIn = () => page.evaluate(() => window.getRayIn());
+  const look = () => page.evaluate(() => window.look());
 
   await touch('touchStart', 180);
   await page.clock.runFor(100);
-  expect(await rayIn()).toBe(0);
+  expect(await look()).toEqual({ charge: 0, rays: 0, shots: 1 });
   await touch('touchStart', 180, 240);
+  await page.clock.runFor(450);
+  const forming = await look();
+  expect(forming.charge).toBeGreaterThan(0.3);
+  expect(forming.charge).toBeLessThan(0.7);
+  await page.clock.runFor(1500);
+  expect(await look()).toEqual({ charge: 1, rays: 0, shots: 0 });
+  // Only the second finger leaves: the first one keeps flying.
+  await touch('touchEnd', 180);
   await page.clock.runFor(50);
-  expect(await rayIn()).toBeGreaterThan(2);
+  expect(await look()).toMatchObject({ charge: 0, rays: 1 });
   await touch('touchEnd');
-  await page.clock.runFor(3200);
-  expect(await rayIn()).toBe(0);
+});
+
+test('the X key forms the ray too, and a pause discards it', async ({ page }) => {
+  await page.clock.install();
+  await page.route('**/swarm/game.js*', async (route) => {
+    const response = await route.fetch();
+    const probe = '\nwindow.look = () => [arcade.charge(), shots.filter((s) => s.isRay).length];';
+    await route.fulfill({ response, body: (await response.text()) + probe });
+  });
+  await page.goto('/games/swarm/index.html');
+  await page.clock.runFor(300);
+  await page.locator('#start-button').tap();
+  await page.clock.runFor(500);
+  const look = () => page.evaluate(() => window.look());
+  await page.keyboard.down('x');
+  await page.clock.runFor(1200);
+  expect(await look()).toEqual([1, 0]);
+  await page.keyboard.up('x');
+  await page.clock.runFor(50);
+  expect(await look()).toEqual([0, 1]);
+  await page.clock.runFor(1500);
+  await page.keyboard.down('x');
+  await page.clock.runFor(1200);
+  await page.keyboard.press('p');
+  await page.keyboard.up('x');
+  await page.keyboard.press('p');
+  await page.clock.runFor(3500);
+  expect(await look()).toEqual([0, 0]);
 });
